@@ -26,7 +26,8 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
 - Mã: `src/shell.js` (phần thuần), `src/main.js` (nối dây, không hẹn giờ nào ngoài kiểm tra cập nhật), `src/pages/retry.js` (hẹn giờ thử lại nằm trong trang). Test: `test/shell.test.js` (có bài chạy thử `main.js` với Electron giả). Luật đầy đủ: `softe-be/docs/linh-vat-mochi.md` mục 3.2b.
 
 ## Softe Code trên máy tính (từ bản 1.1.0)
-- **Menu "Đi tới"** (giữa Xem và Cửa sổ): Softe Code (Cmd/Ctrl + 1), Trò chuyện (Cmd/Ctrl + 2), Tổng quan (Cmd/Ctrl + 3). Đang xem trang tiếng Anh (`/en/...`)
+- **Menu "Đi tới"** (giữa Xem và Cửa sổ): Softe Code (Cmd/Ctrl + 1), Trò chuyện (Cmd/Ctrl + 2), Tổng quan (Cmd/Ctrl + 3), Dựng phim (Cmd/Ctrl + 4), Xưởng AI (Cmd/Ctrl + 5), Việc A→Z (Cmd/Ctrl + 6),
+  Tạo ảnh & video (Cmd/Ctrl + 7), Thư viện tệp (Cmd/Ctrl + 8). Đang xem trang tiếng Anh (`/en/...`)
   thì mở bản tiếng Anh. Bấm lúc còn màn chờ thì trang được mở ngay khi màn chờ xong. (Cmd/Ctrl + K để dành cho bảng lệnh của Softe Code trên web.)
 - **Lối tắt "Mở Softe Code"**: chuột phải biểu tượng ở Dock (Mac) hoặc ở thanh tác vụ (Windows, danh sách nhảy).
 - **Đường dẫn `softe://`** mở app. Chỉ nhận đúng năm dạng (`src/deeplink.js`), mọi thứ khác bị bỏ:
