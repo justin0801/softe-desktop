@@ -26,7 +26,7 @@ App bọc web (Electron) của softe.ai cho Mac và Windows. Backend: `softe-be`
   `softe://welcome?error=access_denied|server_error[&error_description=<chữ thường và _>]`; do trang `/welcome/desktop` của softe-fe tạo ra (`src/lib/desktop-sign-in.ts`; test của web đối chiếu thẳng với `src/deeplink.js` khi hai repo nằm cạnh nhau); địa chỉ mở ra luôn dựng lại từ
   `cfg.site`, không bao giờ lấy từ đường dẫn; thêm dạng mới thì thêm test (`test/deeplink.test.js`).
   macOS: `open-url` nghe ngay từ đầu (trước `ready`); Windows / Linux: dòng lệnh lúc mở (`process.argv`) và `second-instance`. Lần mở thứ hai không mở cửa sổ (whenReady thoát sớm).
-- **Một chỗ tải softe.ai** vẫn là `openSite` (`loadURL(nextPage())`): trang để dành `next` (đường dẫn, menu "Đi tới" Cmd/Ctrl + 1/2/3, lối tắt Dock / danh sách nhảy) nếu đúng
+- **Một chỗ tải softe.ai** vẫn là `openSite` (`loadURL(nextPage())`): trang để dành `next` (đường dẫn, menu "Đi tới" Cmd/Ctrl + 1 đến 8, lối tắt Dock / danh sách nhảy) nếu đúng
   là softe.ai, không thì trang chủ; `next` chỉ hết khi một trang softe.ai thật sự vào được (`did-navigate`), nên mất mạng rồi thử lại vẫn mở đúng trang đó. Cửa sổ còn ở màn
   chờ thì chỉ để dành (`go`). Giữ ngôn ngữ đang xem (`withLanguage`: `/en/...`).
 - **Gọi người dùng** (`src/attention.js`): chỉ đọc tiêu đề trang, khớp softe-fe `src/lib/code-title.ts::tabTitle` ("❓ Cần bạn", "⏸ Tạm dừng", "⚠ Lỗi", cả tiếng Anh; test so với tệp
