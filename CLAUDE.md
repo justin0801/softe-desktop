@@ -87,5 +87,9 @@ App bọc web (Electron) của softe.ai cho Mac và Windows. Backend: `softe-be`
   Hai trang riêng của app (màn chờ, mất mạng) dùng phông Be Vietnam Pro nằm trong app (`src/pages/fonts`, giấy phép OFL; CSP có `font-src 'self'`, `page.css` chỉ được `url()` tới hai phông đó), logo hoa + chữ softe.ai (inline SVG, không phải Mochi), nền cực quang tĩnh; vẫn không hình động của riêng trang.
   Hộp "Giới thiệu" của Mac và gói ghi CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM (không còn tên cũ). **Chưa dựng thử** `dist:mac` / `dist:win` với cấu hình `dmg` và `nsis.installerSidebar` mới (cần máy Mac / Windows; `electron-builder --linux dir` đã nạp cấu hình và đóng gói được).
 
+## Đăng lên mạng xã hội (02/12/2026)
+- Chủ dự án yêu cầu (như CapCut): làm xong ảnh / video thì đăng lên TikTok, Facebook, YouTube, Instagram, Threads, X, Zalo. **App máy tính không có mã riêng**: hộp đăng bài là của web (`softe-fe` `src/components/SocialPostBox.tsx`, `src/lib/social-post.ts`). Ba bước của nó chạy nhờ đường sẵn có của app: tải tệp (`will-download` → thư mục Tải xuống), chép chú thích (sao chép), mở trang đăng bài của mạng xã hội (`setWindowOpenHandler` → `external()` → trình duyệt của máy). softe.ai không đăng thay ai, không giữ khóa hay tài khoản mạng xã hội nào.
+- **Giới hạn cần giữ:** `externalOk` không mở địa chỉ dài hơn 2048 ký tự, mà chú thích tiếng Việt viết vào địa chỉ (X, Threads) dài tới 9 ký tự mỗi chữ; web giữ địa chỉ dưới `MAX_PAGE_URL` (2000) bằng cách cắt bớt chữ viết sẵn. Đổi giới hạn ở một bên thì đổi bên kia. Test: `test/social-post.test.js` (các trang mở bằng trình duyệt của máy, đúng một lần; so danh sách trang với web khi `softe-fe` nằm cạnh).
+
 ## Lệnh
 `npm install`, `npm start`, `npm test` (`node --test`; chạy thật `main.js` với Electron giả ở `test/main-harness.js`, không cần cài Electron), `npm run smoke` (thử cầu nối đọc PDF trên Electron thật, cần Xvfb), `npm run brand` (dựng lại biểu tượng và ảnh cài đặt).
