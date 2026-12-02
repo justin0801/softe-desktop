@@ -12,7 +12,7 @@ const GH_PAGE = `${SITE_URL}/code/github/callback?code=a1b2&state=${STATE}`;
 const SPLASH = `${PAGES_URL}/splash.html#vi`;
 const openUrl = (m, url) => { let prevented = false; m.app.emit('open-url', { preventDefault() { prevented = true; } }, url); return prevented; };
 const secondInstance = (m, ...args) => m.app.emit('second-instance', {}, ['C:\\Softe\\Softe.exe', ...args], 'C:\\');
-const goItems = (m) => m.menu.find((x) => x.label === 'Đi tới').submenu;
+const goItems = (m) => m.menu.find((x) => x.label === 'Đi tới').submenu.filter((i) => i.type !== 'separator').slice(0, 10);   // mười trang (sau đó là Quay lại / Tiến tới)
 const SOCIAL = 'k3J9fQ2x_aB-7Lm0Zp8RtYu1VwXs6HgDcEnA5oIq';
 const labels = (m) => m.menu.map((x) => x.role || x.label);
 
@@ -99,7 +99,10 @@ test('menu "Đi tới": Softe Code, Trò chuyện, Tổng quan, Dựng phim, Xư
   const m = bootMain({ platform: 'win32' });
   assert.deepStrictEqual(m.menu.map((x) => x.role || x.label), ['editMenu', 'viewMenu', 'Đi tới', 'windowMenu', 'Trợ giúp']);
   assert.deepStrictEqual(goItems(m).map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Trò chuyện', 'CmdOrCtrl+2'], ['Tổng quan', 'CmdOrCtrl+3'], ['Dựng phim', 'CmdOrCtrl+4'],
-    ['Xưởng AI', 'CmdOrCtrl+5'], ['Việc A→Z', 'CmdOrCtrl+6'], ['Tạo ảnh & video', 'CmdOrCtrl+7'], ['Thư viện tệp', 'CmdOrCtrl+8']]);
+    ['Xưởng AI', 'CmdOrCtrl+5'], ['Việc A→Z', 'CmdOrCtrl+6'], ['Tạo ảnh & video', 'CmdOrCtrl+7'], ['Thư viện tệp', 'CmdOrCtrl+8'], ['Dự án', 'CmdOrCtrl+9'], ['Tài khoản', 'CmdOrCtrl+,']]);
+  // sau mười trang: Quay lại / Tiến tới (chỉ tới trang softe.ai)
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Đi tới').submenu.slice(10).map((i) => i.type || [i.label, i.accelerator]), ['separator', ['Quay lại', 'Alt+Left'], ['Tiến tới', 'Alt+Right']]);
+  assert.deepStrictEqual(bootMain({ platform: 'darwin' }).menu.find((x) => x.label === 'Đi tới').submenu.slice(-2).map((i) => i.accelerator), ['Cmd+[', 'Cmd+]']);
   // bấm lúc còn màn chờ: để dành
   goItems(m)[0].click();
   assert.deepStrictEqual(m.urls(), []);
@@ -195,8 +198,9 @@ test('chữ của app theo trang đang xem: tiếng Việt, sang trang /en thì 
   assert.strictEqual(builds(), 1, 'trang thường vẫn tiếng Việt: không dựng lại');
   m.navigate(`${SITE_URL}/en/chat`);
   assert.deepStrictEqual(labels(m), ['editMenu', 'viewMenu', 'Go to', 'windowMenu', 'Help']);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Go to').submenu.map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4'],
-    ['AI workshop', 'CmdOrCtrl+5'], ['Tasks A→Z', 'CmdOrCtrl+6'], ['Images & video', 'CmdOrCtrl+7'], ['Files', 'CmdOrCtrl+8']]);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Go to').submenu.filter((i) => i.type !== 'separator').map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4'],
+    ['AI workshop', 'CmdOrCtrl+5'], ['Tasks A→Z', 'CmdOrCtrl+6'], ['Images & video', 'CmdOrCtrl+7'], ['Files', 'CmdOrCtrl+8'], ['Projects', 'CmdOrCtrl+9'], ['Account', 'CmdOrCtrl+,'],
+    ['Back', 'Alt+Left'], ['Forward', 'Alt+Right']]);
   assert.deepStrictEqual(m.menu.find((x) => x.label === 'Help').submenu.map((i) => i.label).filter(Boolean), ['Check for updates', 'Read PDF files on this computer (beta)']);
   assert.deepStrictEqual([tasks().title, tasks().description], ['Open Softe Code', 'Open Softe Code in the Softe app'], 'danh sách nhảy (Windows) đổi theo');
   assert.strictEqual(builds(), 2);

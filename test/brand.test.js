@@ -53,7 +53,6 @@ test('tên công ty trong gói: CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM (kh
   for (const f of ['package.json', 'README.md', 'CLAUDE.md']) assert.ok(!/QATA/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} không còn tên công ty cũ`);
 });
 
-test('phiên bản 1.4.0 (web đọc `by: desktop/1.4.0` của cầu nối đọc PDF)', () => {
-  assert.strictEqual(pkg.version, '1.4.0');
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8')).version, '1.4.0');
+test('số phiên bản trong package.json và package-lock.json khớp nhau', () => {
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8')).version, pkg.version);
 });

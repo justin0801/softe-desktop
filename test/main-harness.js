@@ -52,7 +52,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
   const app = Object.assign(new EventEmitter(), {
     isPackaged: !defaultApp, userAgentFallback: 'UA', getVersion: () => '1.1.0', getLocale: () => locale,
     quit() { events.push('quit'); },
-    getPath: () => userData,
+    getPath: (name) => (name === 'downloads' ? '/home/test/downloads' : userData),
     requestSingleInstanceLock: () => primary,
     isReady: () => isReady,
     whenReady: () => ({ then: (fn) => { readyFn = fn; if (ready) { isReady = true; fn(); } } }),
@@ -70,7 +70,9 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     net: netFetch ? { fetch: (url, o) => { netCalls.push(url); return netFetch(url, o); } } : undefined, nativeTheme: { shouldUseDarkColors: false },
     clipboard: { writeText(text) { events.push(['clipboard', text]); } },
     Menu: { setApplicationMenu(m) { menu = copy(m); events.push('menu'); }, buildFromTemplate: (t) => Object.assign(t, { popup() { popups.push(copy(t)); } }) },
-    session: { defaultSession: { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
+    session: { defaultSession: Object.assign(new EventEmitter(), { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }) },
+    Notification: Object.assign(function Notification(o) { this.options = o; this.on = () => {}; this.show = () => { events.push(['notification', o]); }; }, { isSupported: () => true }),
+    screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
     ipcMain: { handle(ch, fn) { handlers[ch] = fn; }, on() {}, removeListener() {} },
     protocol: { registerSchemesAsPrivileged(list) { schemes.push(copy(list)); } },
     powerMonitor: { isOnBatteryPower: () => false, getCurrentThermalState: () => 'nominal' },
@@ -88,7 +90,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     (fn, ms) => { timers.push(`setTimeout ${ms}`); timerFns.push(fn); }, (fn, ms) => { timers.push(`setInterval ${ms}`); timerFns.push(fn); });
   const at = (url) => { const w = windows.at(-1); if (w) w.webContents.url = url; };
   const m = {
-    app, calls, timers, timerFns, netCalls, infoBoxes, errorBoxes, progress, opened, windows, events, at, externals, popups, boxes, handlers, schemes, userData,
+    app, session: electron.session, calls, timers, timerFns, netCalls, infoBoxes, errorBoxes, progress, opened, windows, events, at, externals, popups, boxes, handlers, schemes, userData,
     get w() { return windows.at(-1); },
     get wc() { return windows.at(-1).webContents; },
     get menu() { return menu; },

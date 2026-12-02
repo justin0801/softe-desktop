@@ -11,13 +11,12 @@ SOFTE_URL=https://staging.softe.ai SOFTE_API=https://staging-api.softe.ai/v1 npm
 npm test
 ```
 
-## Bản 1.4.0: đọc PDF trên máy, tải tệp, nhận diện mới
-- **Đọc PDF ngay trên máy (mặc định tắt).** Vào **Trợ giúp → Xử lý trên máy này → Tự động** thì khi bạn đính kèm PDF, app đọc chữ ngay trên máy rồi gửi cùng tệp (nhanh hơn, ít việc cho máy chủ). Tệp vẫn được tải lên như cũ; máy yếu, PDF ảnh quét hoặc lỗi gì thì máy chủ đọc thay, bạn không phải làm gì.
-  Việc đọc chạy trong một cửa sổ ẩn bị nhốt (không mạng, không tệp, hủy ngay khi xong). Chi tiết bảo mật và giới hạn: `CLAUDE.md`, mục "Bản 1.4.0". Thử thật trên Electron: `npm run smoke` (Linux có Xvfb).
-- **Tải tệp về** lưu thẳng vào thư mục Tải xuống (tên an toàn, không ghi đè tệp cũ), có tiến độ trên thanh tác vụ / Dock và thông báo khi xong; bấm thông báo để mở thư mục chứa tệp.
-- **Nhớ cỡ và vị trí cửa sổ.** Menu **Đi tới** có thêm Tạo ảnh & video, Việc A→Z, Dự án, Thư viện tệp, Tài khoản (Cmd/Ctrl + 5 đến 8 và `,`) và **Quay lại / Tiến tới** (`Alt + ← / →`, Mac `Cmd + [ / ]`).
-- **Nhận diện mới:** biểu tượng mới (hoa năm cánh như web, nền cực quang, kính), biểu tượng Mac có lề kiểu Big Sur, nền cửa sổ cài đặt Mac, ảnh bên của trình cài Windows, màn chờ và trang mất mạng dùng phông Be Vietnam Pro, nền cực quang và thẻ kính mờ.
-  Màu ở `src/brand.js` (cùng số với web). Dựng lại biểu tượng: `npm run brand` (cần Playwright và Pillow).
+## Bản 1.4.0: tải tệp, nhớ cửa sổ, nhận diện mới
+(Đọc PDF ngay trên máy: xem mục "Xử lý tệp trên máy" ở cuối.)
+- **Tải tệp về** lưu thẳng vào thư mục Tải xuống (tên an toàn, không ghi đè tệp cũ), có tiến độ trên thanh tác vụ / Dock và thông báo khi xong; bấm thông báo để mở thư mục chứa tệp. App không tự mở tệp tải về.
+- **Nhớ cỡ và vị trí cửa sổ** (mở lại đúng chỗ cũ, không bao giờ ngoài màn hình). Menu **Đi tới** có thêm Dự án và Tài khoản (Cmd/Ctrl + 9 và `,`) và **Quay lại / Tiến tới** (`Alt + ← / →`, Mac `Cmd + [ / ]`; chỉ tới trang softe.ai).
+- **Nhận diện mới:** biểu tượng mới (hoa năm cánh như web, nền cực quang, viền kính), biểu tượng Mac có lề kiểu Big Sur, nền cửa sổ cài đặt Mac, ảnh bên của trình cài Windows, hộp "Giới thiệu" ghi đúng tên công ty,
+  màn chờ và trang mất mạng dùng phông Be Vietnam Pro, nền cực quang và thẻ kính mờ. Màu ở `src/brand.js` (cùng số với web). Dựng lại biểu tượng và ảnh cài đặt: `npm run brand` (cần Playwright và Pillow).
 
 ## Màn chờ và trang mất mạng (Mochi)
 App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn đồng hành nhỏ của softe.ai, không phải logo, không phải trợ lý AI):
