@@ -26,10 +26,10 @@ function copy(v) {
 function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.platform, argv = ['/opt/Softe/softe'], defaultApp = false,
                     primary = true, ready = true, focused = true } = {}) {
   const calls = []; const timers = []; const windows = []; const events = [];
-  const externals = []; const popups = []; // địa chỉ mở bằng ứng dụng của máy; menu chuột phải đã bật lên
-  let menu = null; let readyFn = null; let isReady = false;
+  const ipc = new Map(); const externals = []; const popups = []; // địa chỉ mở bằng ứng dụng của máy; menu chuột phải đã bật lên
+  let menu = null; let readyFn = null; let isReady = false; let ids = 0;
   class FakeContents extends EventEmitter {
-    constructor() { super(); this.url = ''; this.openHandler = null; }
+    constructor() { super(); this.url = ''; this.openHandler = null; this.id = ++ids; }
     getURL() { return this.url; }
     setWindowOpenHandler(fn) { this.openHandler = fn; }
   }
@@ -43,10 +43,12 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     focus() { events.push('focus'); }
     isFocused() { return this.focused; }
     flashFrame(flag) { events.push(`flashFrame:${flag}`); }
+    setProgressBar(p) { events.push(['progress', p]); }
   }
   const app = Object.assign(new EventEmitter(), {
     isPackaged: !defaultApp, userAgentFallback: 'UA', getVersion: () => '1.1.0', getLocale: () => locale,
     quit() { events.push('quit'); },
+    getPath: (name) => `/home/test/${name}`,
     requestSingleInstanceLock: () => primary,
     isReady: () => isReady,
     whenReady: () => ({ then: (fn) => { readyFn = fn; if (ready) { isReady = true; fn(); } } }),
@@ -60,7 +62,12 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     app, BrowserWindow: FakeWindow, shell: { openExternal(url) { externals.push(url); }, openPath() {} }, dialog: {}, nativeTheme: { shouldUseDarkColors: false },
     clipboard: { writeText(text) { events.push(['clipboard', text]); } },
     Menu: { setApplicationMenu(m) { menu = copy(m); events.push('menu'); }, buildFromTemplate: (t) => Object.assign(t, { popup() { popups.push(copy(t)); } }) },
-    session: { defaultSession: { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
+    session: { defaultSession: Object.assign(new EventEmitter(), { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }),
+               fromPartition() { return { webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }; } },
+    Notification: Object.assign(function Notification(o) { this.options = o; this.on = () => {}; this.show = () => { events.push(['notification', o]); }; }, { isSupported: () => true }),
+    ipcMain: { handle(channel, fn) { ipc.set(channel, fn); } },
+    screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
+    powerMonitor: { getCurrentThermalState: () => 'nominal' },
   };
   // process thật, chỉ thay vài trường (platform của process là thuộc tính chỉ đọc: phải định nghĩa lại, không gán được).
   const own = { platform, argv, defaultApp, execPath: platform === 'win32' ? 'C:\\Softe\\Softe.exe' : '/opt/Softe/softe' };
@@ -72,7 +79,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     (fn, ms) => timers.push(`setTimeout ${ms}`), (fn, ms) => timers.push(`setInterval ${ms}`));
   const at = (url) => { const w = windows.at(-1); if (w) w.webContents.url = url; };
   const m = {
-    app, calls, timers, windows, events, at, externals, popups,
+    app, calls, timers, windows, events, at, externals, popups, ipc, session: electron.session,
     get w() { return windows.at(-1); },
     get wc() { return windows.at(-1).webContents; },
     get menu() { return menu; },

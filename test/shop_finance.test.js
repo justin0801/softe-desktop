@@ -32,7 +32,12 @@ test('app không có mã riêng cho hai Studio này (chỉ cửa sổ mở web)'
   }
 });
 
-test('app không chặn tải tệp (xuất Excel) và không có đường ghi tệp riêng', () => {
+test('app không chặn tải tệp (xuất Excel): lưu thẳng vào thư mục Tải xuống bằng tên an toàn, không có đường ghi tệp nào khác', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
-  assert.ok(!/will-download/.test(src) && !/downloadURL/.test(src), 'tải tệp để mặc định của Electron (hộp "Lưu thành…")');
+  assert.ok(!/downloadURL/.test(src), 'app không tự tải địa chỉ nào');
+  assert.match(src, /session\.defaultSession\.on\('will-download', onDownload\)/);
+  assert.match(src, /downloads\.uniquePath\(app\.getPath\('downloads'\), downloads\.safeName\(item\.getFilename\(\)\), fs\.existsSync\)/);
+  assert.strictEqual((src.match(/setSavePath\(/g) || []).length, 1, 'chỉ một chỗ đặt nơi lưu');
+  assert.ok(!/writeFile|createWriteStream/.test(src), 'main.js không ghi tệp riêng');
+  assert.ok(!/item\.[a-z]*[oO]pen|shell\.openPath\(file\)\s*;\s*\n\s*\}\);/.test(src.split('function onDownload')[1].split('function create')[0]), 'không mở tệp tải về');
 });

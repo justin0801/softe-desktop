@@ -693,10 +693,17 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(main, /require\('\.\/updater'\)/);
   assert.match(main, /updater\.check\(cfg\.api, plat, app\.getVersion\(\)\)/);
   assert.match(main, /updater\.download\(/);
-  // trang của app không có đường nào ra ngoài: không IPC, không cầu nối, không chạy mã trong trang
-  assert.ok(!/ipcMain|ipcRenderer|contextBridge|executeJavaScript|insertCSS|webContents\.send|\.postMessage|protocol\.(handle|register)/.test(main));
-  // preload vẫn rỗng (chỉ có chú thích)
-  assert.strictEqual(codeOnly(read(SRC, 'preload.js')).trim(), "'use strict';");
+  // Hai trang riêng của app không có đường nào ra ngoài (không IPC, không cầu nối cho chúng). Từ 1.4.0 app có MỘT cầu nối duy nhất cho trang softe.ai:
+  // window.softeLocal (đọc PDF trên máy): main chỉ đưa ipcMain cho local.install, cầu nối nằm ở preload.js, và local/index.js kiểm người gọi (test/local.test.js).
+  assert.ok(!/ipcRenderer|contextBridge|executeJavaScript|insertCSS|webContents\.send|\.postMessage|protocol\.(handle|register)/.test(main));
+  assert.strictEqual(count(/ipcMain/g), 2, 'ipcMain chỉ để đưa cho local.install');
+  assert.match(main, /local\.install\(\{ ipcMain, BrowserWindow, session, app, powerMonitor, cfg, getMode: \(\) => prefs\.local, version: app\.getVersion\(\) \}\)/);
+  // preload: MỘT đối tượng đóng băng `softeLocal`, không gì khác
+  const pre = codeOnly(read(SRC, 'preload.js'));
+  assert.strictEqual((pre.match(/exposeInMainWorld\(/g) || []).length, 1);
+  assert.match(pre, /exposeInMainWorld\('softeLocal', Object\.freeze\(\{\s*version: 1,\s*capabilities:/);
+  assert.ok(!/require\((?!'electron'\))/.test(pre), 'preload chỉ nhận electron');
+  assert.ok(!/fs|child_process|process\.env|shell|clipboard/.test(pre.replace(/ipcRenderer\.invoke/g, '')), 'preload không đụng tệp, lệnh, môi trường');
   // không Mochi ở hộp thoại cập nhật hay menu, biểu tượng app giữ nguyên
   assert.ok(!/mochi/i.test(main.replace(/pages\.|require\('\.\/shell'\)/g, '')), 'main.js không nhắc Mochi trong mã');
   assert.match(main, /icon: path\.join\(__dirname, '\.\.', 'build', 'icon\.png'\)/);

@@ -95,10 +95,18 @@ test('Mac: đường dẫn tới trước khi app sẵn sàng (open-url) đượ
   assert.strictEqual(m.windows.length, 2);
 });
 
-test('menu "Đi tới": Softe Code, Trò chuyện, Tổng quan, Dựng phim (Cmd/Ctrl + 1, 2, 3, 4), giữ ngôn ngữ đang xem, nằm giữa Xem và Cửa sổ', () => {
+const PAGES_VI = [['Softe Code', 'CmdOrCtrl+1'], ['Trò chuyện', 'CmdOrCtrl+2'], ['Tổng quan', 'CmdOrCtrl+3'], ['Dựng phim', 'CmdOrCtrl+4'], ['Tạo ảnh & video', 'CmdOrCtrl+5'],
+  ['Việc A→Z', 'CmdOrCtrl+6'], ['Dự án', 'CmdOrCtrl+7'], ['Thư viện tệp', 'CmdOrCtrl+8'], ['Tài khoản', 'CmdOrCtrl+,']];
+const PAGES_EN = [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4'], ['Create images & video', 'CmdOrCtrl+5'],
+  ['Tasks A→Z', 'CmdOrCtrl+6'], ['Projects', 'CmdOrCtrl+7'], ['Files', 'CmdOrCtrl+8'], ['Account', 'CmdOrCtrl+,']];
+const pageItems = (submenu) => submenu.slice(0, PAGES_VI.length);
+
+test('menu "Đi tới": chín trang của softe.ai (Cmd/Ctrl + 1 đến 8 và +,), rồi Quay lại / Tiến tới, giữ ngôn ngữ đang xem, nằm giữa Xem và Cửa sổ', () => {
   const m = bootMain({ platform: 'win32' });
   assert.deepStrictEqual(m.menu.map((x) => x.role || x.label), ['editMenu', 'viewMenu', 'Đi tới', 'windowMenu', 'Trợ giúp']);
-  assert.deepStrictEqual(goItems(m).map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Trò chuyện', 'CmdOrCtrl+2'], ['Tổng quan', 'CmdOrCtrl+3'], ['Dựng phim', 'CmdOrCtrl+4']]);
+  assert.deepStrictEqual(pageItems(goItems(m)).map((i) => [i.label, i.accelerator]), PAGES_VI);
+  assert.deepStrictEqual(goItems(m).slice(PAGES_VI.length).map((i) => i.type || [i.label, i.accelerator]), ['separator', ['Quay lại', 'Alt+Left'], ['Tiến tới', 'Alt+Right']]);
+  assert.deepStrictEqual(bootMain({ platform: 'darwin' }).menu.find((x) => x.label === 'Đi tới').submenu.slice(-2).map((i) => i.accelerator), ['Cmd+[', 'Cmd+]']);
   // bấm lúc còn màn chờ: để dành
   goItems(m)[0].click();
   assert.deepStrictEqual(m.urls(), []);
@@ -182,7 +190,7 @@ test('gọi người dùng: phiên Code đợi họ mà cửa sổ không đư�
 test('chữ của app theo trang đang xem: tiếng Việt, sang trang /en thì menu, lối tắt Dock / danh sách nhảy đổi sang tiếng Anh, về trang thường thì tiếng Việt; chỉ dựng lại khi ngôn ngữ đổi', () => {
   const m = bootMain({ platform: 'win32' });
   assert.deepStrictEqual(labels(m), ['editMenu', 'viewMenu', 'Đi tới', 'windowMenu', 'Trợ giúp']);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Trợ giúp').submenu.map((i) => i.label), ['Kiểm tra cập nhật']);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Trợ giúp').submenu.map((i) => i.label || i.type), ['Xử lý trên máy này', 'separator', 'Kiểm tra cập nhật']);
   const builds = () => m.events.filter((e) => e === 'menu').length;
   const tasks = () => m.events.filter((e) => e[0] === 'tasks').at(-1)[1][0];
   assert.strictEqual(builds(), 1);
@@ -190,8 +198,8 @@ test('chữ của app theo trang đang xem: tiếng Việt, sang trang /en thì 
   assert.strictEqual(builds(), 1, 'trang thường vẫn tiếng Việt: không dựng lại');
   m.navigate(`${SITE_URL}/en/chat`);
   assert.deepStrictEqual(labels(m), ['editMenu', 'viewMenu', 'Go to', 'windowMenu', 'Help']);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Go to').submenu.map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4']]);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Help').submenu.map((i) => i.label), ['Check for updates']);
+  assert.deepStrictEqual(pageItems(m.menu.find((x) => x.label === 'Go to').submenu).map((i) => [i.label, i.accelerator]), PAGES_EN);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Help').submenu.map((i) => i.label || i.type), ['Process on this computer', 'separator', 'Check for updates']);
   assert.deepStrictEqual([tasks().title, tasks().description], ['Open Softe Code', 'Open Softe Code in the Softe app'], 'danh sách nhảy (Windows) đổi theo');
   assert.strictEqual(builds(), 2);
   m.inPage(`${SITE_URL}/en/code`);                       // đổi trang tại chỗ trong web (không tải lại): vẫn tiếng Anh, không dựng lại
