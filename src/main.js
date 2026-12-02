@@ -14,6 +14,7 @@ const settings = require('./settings'); // cài đặt của app (userData/setti
 const windowstate = require('./windowstate'); // nhớ cỡ và vị trí cửa sổ
 const downloads = require('./downloads'); // tải tệp về thư mục Tải xuống: tên an toàn, báo khi xong
 const localRules = require('./local/rules');
+const brand = require('./brand'); // màu, tên công ty của nhận diện
 const local = require('./local'); // đọc PDF ngay trên máy (window.softeLocal): cửa sổ ẩn bị nhốt, xem src/local/index.js
 
 const cfg = resolve(app.isPackaged);
@@ -341,6 +342,10 @@ function refreshLanguage(url) {
 
 app.whenReady().then(() => {
   if (!primary) return; // lần mở thứ hai: đã chuyển dòng lệnh cho app đang chạy, đang thoát, không mở cửa sổ
+  // Hộp "Giới thiệu Softe" (Mac): tên, phiên bản, công ty, biểu tượng mới.
+  if (typeof app.setAboutPanelOptions === 'function') {
+    app.setAboutPanelOptions({ applicationName: 'Softe', applicationVersion: app.getVersion(), copyright: `© 2026 ${brand.COMPANY}`, iconPath: path.join(__dirname, '..', 'build', 'icon.png') });
+  }
   prefs = settings.load(app.getPath('userData'));
   bridge = local.install({ ipcMain, BrowserWindow, session, app, powerMonitor, cfg, getMode: () => prefs.local, version: app.getVersion() });
   session.defaultSession.on('will-download', onDownload);

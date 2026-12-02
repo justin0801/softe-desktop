@@ -4,6 +4,7 @@
 // Hai trang này là tệp tĩnh trong app, không đọc công tắc nào của máy chủ (softe-be/docs/linh-vat-mochi.md mục 3.2b).
 const path = require('node:path');
 const { allowedHost } = require('./config');
+const brand = require('./brand'); // màu nền của nhận diện (cùng số với web)
 
 const PAGES_DIR = path.join(__dirname, 'pages');
 const SPLASH_FILE = 'splash.html';
@@ -17,7 +18,7 @@ const RETRY_BASE_MS = 10 * 1000;
 const RETRY_CAP_MS = 5 * 60 * 1000;
 const MAX_TRIES = 20;
 // Màu nền cửa sổ trước khi trang vẽ xong: phải bằng màu nền của page.css (test giữ điều đó), để không nháy trắng.
-const BACKGROUNDS = Object.freeze({ light: '#F1F4F9', dark: '#060A10' });
+const BACKGROUNDS = Object.freeze({ light: brand.LIGHT_BG, dark: brand.DARK_BG });
 
 // Ngôn ngữ của máy: bắt đầu bằng "vi" (vi, vi-VN, vi_VN) thì tiếng Việt, còn lại tiếng Anh.
 function pageLang(locale) {

@@ -11,6 +11,14 @@ SOFTE_URL=https://staging.softe.ai SOFTE_API=https://staging-api.softe.ai/v1 npm
 npm test
 ```
 
+## Bản 1.4.0: đọc PDF trên máy, tải tệp, nhận diện mới
+- **Đọc PDF ngay trên máy (mặc định tắt).** Vào **Trợ giúp → Xử lý trên máy này → Tự động** thì khi bạn đính kèm PDF, app đọc chữ ngay trên máy rồi gửi cùng tệp (nhanh hơn, ít việc cho máy chủ). Tệp vẫn được tải lên như cũ; máy yếu, PDF ảnh quét hoặc lỗi gì thì máy chủ đọc thay, bạn không phải làm gì.
+  Việc đọc chạy trong một cửa sổ ẩn bị nhốt (không mạng, không tệp, hủy ngay khi xong). Chi tiết bảo mật và giới hạn: `CLAUDE.md`, mục "Bản 1.4.0". Thử thật trên Electron: `npm run smoke` (Linux có Xvfb).
+- **Tải tệp về** lưu thẳng vào thư mục Tải xuống (tên an toàn, không ghi đè tệp cũ), có tiến độ trên thanh tác vụ / Dock và thông báo khi xong; bấm thông báo để mở thư mục chứa tệp.
+- **Nhớ cỡ và vị trí cửa sổ.** Menu **Đi tới** có thêm Tạo ảnh & video, Việc A→Z, Dự án, Thư viện tệp, Tài khoản (Cmd/Ctrl + 5 đến 8 và `,`) và **Quay lại / Tiến tới** (`Alt + ← / →`, Mac `Cmd + [ / ]`).
+- **Nhận diện mới:** biểu tượng mới (hoa năm cánh như web, nền cực quang, kính), biểu tượng Mac có lề kiểu Big Sur, nền cửa sổ cài đặt Mac, ảnh bên của trình cài Windows, màn chờ và trang mất mạng dùng phông Be Vietnam Pro, nền cực quang và thẻ kính mờ.
+  Màu ở `src/brand.js` (cùng số với web). Dựng lại biểu tượng: `npm run brand` (cần Playwright và Pillow).
+
 ## Màn chờ và trang mất mạng (Mochi)
 App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn đồng hành nhỏ của softe.ai, không phải logo, không phải trợ lý AI):
 - **Màn chờ** (`splash.html`): hiện ngay lúc mở app, trước khi softe.ai về. Mochi đang tải và dòng "Đang mở Softe…". Trang web thật vào là màn chờ biến mất.
@@ -59,8 +67,8 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
   trang `/en/...` thì tiếng Anh, còn lại tiếng Việt; trang riêng của app (màn chờ, mất mạng) theo ngôn ngữ của máy (`src/texts.js`).
 
 ## Phát hành một bản mới
-1. Sửa `version` trong `package.json` (ví dụ `1.2.0`), gộp vào `main`.
-2. Gắn thẻ: `git tag v1.2.0 && git push origin v1.2.0`. GitHub Actions dựng `.dmg` (Mac Intel + Apple Silicon) và `.exe` (Windows).
+1. Sửa `version` trong `package.json` (ví dụ `1.4.0`), gộp vào `main`.
+2. Gắn thẻ: `git tag v1.4.0 && git push origin v1.4.0`. GitHub Actions dựng `.dmg` (Mac Intel + Apple Silicon) và `.exe` (Windows).
 3. Vào kết quả chạy: tải file ở mục Artifacts, đưa lên nơi chứa file công khai (VD `downloads.softe.ai`).
    Mục Summary có **SHA-256 và dung lượng** của từng file.
 4. Vào trang quản trị softe.ai (`PUT /admin/desktop-app`): nhập số phiên bản, link, SHA-256, dung lượng. Từ lúc này trang tải về hiện bản mới
@@ -80,6 +88,6 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
   Chưa ký thì vẫn dựng được, nhưng Windows hiện SmartScreen, Mac chặn mở lần đầu. Có chứng chỉ thì điền GitHub Secrets (tên ở đầu bước dựng trong `.github/workflows/build.yml`):
   `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`. Không commit chứng chỉ vào repo.
 - **Cập nhật trên Mac**: app tải file `.dmg`, kiểm mã, rồi mở ra để khách kéo vào Applications (cập nhật thầm lặng cần bản đã ký).
-- Biểu tượng: `build/icon.png` (logo hoa năm cánh của softe.ai trên nền tối, 1024×1024).
+- Biểu tượng: `build/icon.png` (Windows) và `build/icon-mac.png` (Mac): logo hoa năm cánh của softe.ai trên nền cực quang, 1024×1024, do `npm run brand` dựng.
 - **Cần thử trên máy thật** (chưa ai thử): đăng nhập Google và Apple qua trình duyệt rồi quay về app (Mac và Windows; Windows cần bản đã cài, vì `softe://` đăng ký lúc cài),
   mở link email / điện thoại, menu chuột phải, và thanh toán MegaPay (mở ở trình duyệt, xong quay lại app: trang tự cập nhật khi cửa sổ được xem lại).

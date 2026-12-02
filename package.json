@@ -1,17 +1,19 @@
 {
   "name": "softe-desktop",
   "productName": "Softe",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "softe.ai cho Mac và Windows",
   "main": "src/main.js",
-  "author": "QATA SERVICE TRADING DEVELOPMENT JOINT STOCK COMPANY",
+  "author": "CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test",
     "dist:mac": "electron-builder --mac --publish never",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "electron-builder --win --publish never",
+    "smoke": "xvfb-run -a electron --no-sandbox --disable-gpu tools/smoke-local.js",
+    "brand": "node tools/build-brand.mjs && python3 tools/png2bmp.py"
   },
   "devDependencies": {
     "electron": "33.2.1",
@@ -48,7 +50,7 @@
         }
       ],
       "artifactName": "Softe-${version}-mac.${ext}",
-      "icon": "build/icon.png",
+      "icon": "build/icon-mac.png",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
@@ -71,7 +73,33 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerSidebar": "build/installer-sidebar.bmp",
+      "uninstallerSidebar": "build/installer-sidebar.bmp",
+      "shortcutName": "Softe"
+    },
+    "copyright": "© 2026 CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM",
+    "dmg": {
+      "title": "Softe ${version}",
+      "background": "build/dmg-background.png",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "iconSize": 96,
+      "contents": [
+        {
+          "x": 140,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   }
 }
