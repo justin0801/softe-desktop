@@ -31,6 +31,8 @@ const GO_TO = Object.freeze([
   Object.freeze({ id: 'jobs', path: '/jobs', accelerator: 'CmdOrCtrl+6' }),
   Object.freeze({ id: 'create', path: '/create', accelerator: 'CmdOrCtrl+7' }),
   Object.freeze({ id: 'files', path: '/files', accelerator: 'CmdOrCtrl+8' }),
+  Object.freeze({ id: 'projects', path: '/projects', accelerator: 'CmdOrCtrl+9' }),
+  Object.freeze({ id: 'account', path: '/account', accelerator: 'CmdOrCtrl+,' }),
 ]);
 const CODE_LINK = `${SCHEME}://code`;
 

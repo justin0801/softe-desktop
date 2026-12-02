@@ -1,26 +1,46 @@
-/* Kiểu chung của màn chờ và trang mất mạng. Không tải gì từ mạng: không phông, không ảnh nền, không tệp nào khác. */
+/* Kiểu chung của màn chờ và trang mất mạng: nhận diện mới của Softe (hoa năm cánh, nền cực quang, kính mờ, phông Be Vietnam Pro), cùng màu với web (src/brand.js).
+   Không tải gì từ mạng: phông nằm trong app (fonts/, giấy phép OFL), không ảnh nền, không hình động của riêng trang (chuyển động chỉ nằm trong tệp Mochi). */
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/BeVietnamPro-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-style: normal; font-display: swap; src: url("fonts/BeVietnamPro-SemiBold.ttf") format("truetype"); }
 :root {
   color-scheme: light dark;
-  --bg: #F1F4F9; --text: #10202A; --muted: #51646D;
-  --btn: #10202A; --btn-ink: #F1F4F9; --focus: #1D6FD8;
+  --bg: #EDF2F8; --text: #10202A; --muted: #4A5D66; --line: rgba(16, 32, 42, .12); --card: rgba(255, 255, 255, .62);
+  --btn: #10202A; --btn-ink: #EDF2F8; --focus: #1D6FD8;
+  --g1: #3F86E8; --g2: #13B98B; --g3: #EE5B88; --g4: #7B61E8; --g5: #E69A1F;
+  --a1: rgba(63, 134, 232, .20); --a2: rgba(123, 97, 232, .16); --a3: rgba(19, 185, 139, .14);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #060A10; --text: #EEF4F3; --muted: #9FB0B2;
+    --bg: #060A10; --text: #EEF4F3; --muted: #A9BAB9; --line: rgba(238, 244, 243, .14); --card: rgba(255, 255, 255, .05);
     --btn: #7CF2C8; --btn-ink: #06121A; --focus: #8CC4FF;
+    --g1: #8CC4FF; --g2: #7CF2C8; --g3: #FF9DB0; --g4: #B3A6FF; --g5: #FFC27A;
+    --a1: rgba(140, 196, 255, .22); --a2: rgba(179, 166, 255, .18); --a3: rgba(124, 242, 200, .10);
   }
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg); color: var(--text); overflow: hidden; cursor: default; user-select: none;
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(60vmax 46vmax at 10% -8%, var(--a1), transparent 70%), radial-gradient(52vmax 40vmax at 96% 108%, var(--a2), transparent 70%), radial-gradient(40vmax 30vmax at -4% 104%, var(--a3), transparent 70%), var(--bg);
+  background-color: var(--bg); color: var(--text); overflow: hidden; cursor: default; user-select: none;
+  font: 16px/1.5 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .page {
-  box-sizing: border-box; min-height: 100%; padding: 24px 24px 7vh;
+  box-sizing: border-box; min-height: 100%; padding: 24px 24px 6vh;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
 }
+/* Thẻ kính: chỉ có ở trang mất mạng (màn chờ không có thẻ). Không đặt cỡ: thẻ ôm theo chữ (p có max-width). */
+.card {
+  display: flex; flex-direction: column; align-items: center; padding: 30px 40px 32px; border-radius: 24px;
+  border: 1px solid var(--line); background: var(--card); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+}
+/* Logo: hoa năm cánh + chữ softe.ai (cỡ nằm ở thuộc tính width / height của <svg>, không ở CSS). Không phải Mochi. */
+.lockup { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; }
+.mark { display: block; flex: none; }
+.p1 { fill: var(--g1); } .p2 { fill: var(--g2); } .p3 { fill: var(--g3); } .p4 { fill: var(--g4); } .p5 { fill: var(--g5); }
+.p1, .p2, .p3, .p4, .p5 { fill-opacity: .93; }
+.core { fill: #fff; fill-opacity: .9; }
+.word { font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: .2px; }
 /* Mochi chỉ để nhìn: không bấm, không kéo, không chọn. */
 .mochi {
   display: block; width: clamp(64px, 13vmin, 104px); height: auto; aspect-ratio: 1;
@@ -28,12 +48,13 @@ body {
 }
 h1 { margin: 20px 0 0; font-size: clamp(20px, 3.4vmin, 28px); line-height: 1.3; font-weight: 600; }
 p { margin: 8px 0 0; max-width: 32em; color: var(--muted); font-size: 16px; }
-.msg { margin-top: 20px; color: var(--text); font-size: clamp(18px, 3vmin, 24px); font-weight: 500; }
+.msg { margin-top: 20px; color: var(--text); font-size: clamp(18px, 3vmin, 24px); font-weight: 600; }
 .btn {
-  display: inline-block; margin-top: 24px; padding: 11px 30px; border-radius: 999px;
+  display: inline-block; margin-top: 24px; padding: 12px 32px; border-radius: 999px;
   background: var(--btn); color: var(--btn-ink); font-weight: 600; font-size: 16px; text-decoration: none; cursor: pointer;
 }
-.btn:hover { opacity: .88; }
+@media (prefers-color-scheme: dark) { .btn { background: linear-gradient(100deg, var(--g1), var(--g2)); } }
+.btn:hover { opacity: .9; }
 .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .hint { margin-top: 18px; font-size: 14px; }
 /* Màn chờ: một tệp, hai lời. Mặc định tiếng Anh; main mở #vi thì hiện tiếng Việt (không cần JS). */

@@ -297,6 +297,7 @@ test('mọi trang: CSP nghiêm, không tải gì từ mạng, không mã chạy 
     assert.deepStrictEqual(dirs['default-src'], ["'none'"], `${f}: default-src 'none'`);
     assert.deepStrictEqual(dirs['img-src'], ["'self'"]);
     assert.deepStrictEqual(dirs['style-src'], ["'self'"]);
+    assert.deepStrictEqual(dirs['font-src'], ["'self'"], `${f}: phông chỉ từ tệp trong app`);
     assert.deepStrictEqual(dirs['script-src'], ["'self'"]);
     assert.deepStrictEqual(dirs['base-uri'], ["'none'"]);
     assert.deepStrictEqual(dirs['form-action'], ["'none'"]);
@@ -319,7 +320,13 @@ test('mọi trang: CSP nghiêm, không tải gì từ mạng, không mã chạy 
     assert.ok(!/(^|[^:\w])\/\/[a-z0-9.-]+\.[a-z]/i.test(body.replace(/\/\/[^\n]*\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '')), `${f}: không địa chỉ // ngoài`);
   }
   const css = read(PAGES, 'page.css');
-  assert.ok(!/url\s*\(|@import|@font-face/i.test(css), 'css không tải gì (không url(), @import, @font-face)');
+  // Không tải gì từ ngoài app: không @import; url() chỉ có trong @font-face và chỉ tới phông Be Vietnam Pro nằm trong app (fonts/, giấy phép OFL).
+  assert.ok(!/@import/i.test(css), 'css không @import');
+  const urls = [...css.matchAll(/url\(\s*["']?([^"')]*)["']?\s*\)/gi)].map((m) => m[1]);
+  assert.deepStrictEqual(urls.sort(), ['fonts/BeVietnamPro-Regular.ttf', 'fonts/BeVietnamPro-SemiBold.ttf'], 'chỉ hai phông trong app');
+  assert.strictEqual((css.match(/@font-face/gi) || []).length, 2);
+  for (const u of urls) assert.ok(fs.existsSync(path.join(PAGES, u)), `${u} phải có trong app`);
+  assert.ok(fs.existsSync(path.join(PAGES, 'fonts', 'OFL.txt')), 'giấy phép phông đi kèm');
   for (const f of ['calm.js', 'retry.js']) {
     assert.ok(!/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import|require|eval|Function|postMessage|localStorage|sessionStorage|indexedDB|document\.cookie|window\.open|innerHTML|outerHTML|document\.write)\b/.test(read(PAGES, f)), `${f}: không gọi mạng, không lưu gì, không chạy chuỗi`);
   }
@@ -350,7 +357,7 @@ test('page.css: nền sáng/tối bằng đúng màu nền cửa sổ; không c�
   const dark = /--bg:\s*(#[0-9a-f]{6})/i.exec(css.slice(darkAt))[1];
   assert.strictEqual(light.toLowerCase(), shell.BACKGROUNDS.light.toLowerCase());
   assert.strictEqual(dark.toLowerCase(), shell.BACKGROUNDS.dark.toLowerCase());
-  assert.match(css, /body\s*{[^}]*background:\s*var\(--bg\)/);
+  assert.match(css, /body\s*{[^}]*background-color:\s*var\(--bg\)/, 'màu nền đặc bằng màu nền cửa sổ (dưới lớp cực quang)');
   // một Mochi cử động là đủ: trang không thêm hình động (chuyển động nằm trong tệp SVG)
   assert.ok(!/@keyframes|animation\s*:|transition\s*:/i.test(css), 'css không có animation / transition');
 });
@@ -710,7 +717,8 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
 test('đóng gói: trang và hình Mochi nằm trong "files" của electron-builder, không đổi biểu tượng', () => {
   const pkg = JSON.parse(read(ROOT, 'package.json'));
   assert.ok(pkg.build.files.includes('src/**/*'), 'src/pages và src/mochi vào gói');
-  assert.strictEqual(pkg.build.mac.icon, 'build/icon.png');
+  assert.strictEqual(pkg.build.mac.icon, 'build/icon-mac.png', 'Mac: biểu tượng có lề trong suốt như Big Sur');
+  assert.ok(fs.existsSync(path.join(ROOT, 'build', 'icon-mac.png')));
   assert.strictEqual(pkg.build.win.icon, 'build/icon.png');
   assert.strictEqual(pkg.main, 'src/main.js');
   assert.ok(fs.existsSync(path.join(ROOT, 'build', 'icon.png')));

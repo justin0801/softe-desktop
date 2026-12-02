@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <radialGradient id="aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7CF2C8" stop-opacity="0.22"/><stop offset="0.6" stop-color="#8CC4FF" stop-opacity="0.07"/><stop offset="1" stop-color="#8CC4FF" stop-opacity="0"/></radialGradient>
+  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/><feFlood flood-color="#7CF2C8" flood-opacity="0.35"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="tl" cx="18%" cy="8%" r="75%"><stop offset="0" stop-color="#8CC4FF" stop-opacity="0.30"/><stop offset="1" stop-color="#8CC4FF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="br" cx="88%" cy="96%" r="70%"><stop offset="0" stop-color="#B3A6FF" stop-opacity="0.28"/><stop offset="1" stop-color="#B3A6FF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bl" cx="6%" cy="92%" r="55%"><stop offset="0" stop-color="#7CF2C8" stop-opacity="0.16"/><stop offset="1" stop-color="#7CF2C8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#fff" stop-opacity="0.10"/></linearGradient>
+</defs><g>
+  <rect x="0" y="0" width="1024" height="1024" rx="226" fill="#060A10"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="226" fill="url(#tl)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="226" fill="url(#br)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="226" fill="url(#bl)"/>
+  <rect x="1.5" y="1.5" width="1021" height="1021" rx="224.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+</g><g transform="translate(12 12) scale(2.272727272727273)">
+  <circle cx="220" cy="220" r="214" fill="url(#aura)"/>
+  <g filter="url(#glow)"><ellipse cx="220" cy="152.5" rx="41.25" ry="67.5" fill="#8CC4FF" fill-opacity="0.94" transform="rotate(0 220 220)"/><ellipse cx="220" cy="152.5" rx="41.25" ry="67.5" fill="#7CF2C8" fill-opacity="0.94" transform="rotate(72 220 220)"/><ellipse cx="220" cy="152.5" rx="41.25" ry="67.5" fill="#FF9DB0" fill-opacity="0.94" transform="rotate(144 220 220)"/><ellipse cx="220" cy="152.5" rx="41.25" ry="67.5" fill="#B3A6FF" fill-opacity="0.94" transform="rotate(216 220 220)"/><ellipse cx="220" cy="152.5" rx="41.25" ry="67.5" fill="#FFC27A" fill-opacity="0.94" transform="rotate(288 220 220)"/></g>
+  <circle cx="220" cy="220" r="6" fill="#fff" fill-opacity="0.9"/>
+</g></svg>

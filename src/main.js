@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, shell, dialog, Menu, session, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session, nativeTheme, clipboard, Notification, screen } = require('electron');
 const electron = require('electron'); // cả bộ, đưa cho phần xử lý tệp trên máy (src/local)
 const path = require('node:path');
 const os = require('node:os');
@@ -13,6 +13,9 @@ const context = require('./context'); // menu chuột phải (Sao chép, Dán, m
 const hardening = require('./hardening'); // rào chắn chung cho mọi cửa sổ (không webview, chuyển hướng ra ngoài, chứng chỉ sai, quyền thiết bị) + che khóa trong nhật ký
 const nag = require('./update-nag'); // "Để sau" cho bản cập nhật không bắt buộc: nhắc lại sau 24 giờ (phần thuần ở update-nag.js)
 const fs = require('node:fs');
+const windowstate = require('./windowstate'); // nhớ cỡ và vị trí cửa sổ (userData/window-state.json)
+const downloads = require('./downloads'); // tải tệp về thư mục Tải xuống: tên an toàn, không ghi đè, báo khi xong
+const brand = require('./brand'); // màu và tên công ty của nhận diện
 const posture = require('./posture'); // kiểm tư thế an ninh lúc khởi động: chỉ cảnh báo, không bao giờ chặn app mở
 
 const cfg = resolve(app.isPackaged);
@@ -152,14 +155,63 @@ function rightClick(contents) {
   });
 }
 
+// Vùng làm việc của các màn hình (cho windowstate); lỗi thì coi như không biết (cửa sổ mở ở chỗ mặc định).
+function safeDisplays() {
+  try { return screen.getAllDisplays().map((d) => d.workArea); } catch { return []; }
+}
+const stateFile = () => path.join(app.getPath('userData'), windowstate.NAME);
+// Nhớ cỡ / vị trí cửa sổ khi đóng (không nhớ được thì lần sau mở ở chỗ mặc định).
+function rememberWindow(w) {
+  try { const b = w.getNormalBounds(); windowstate.write(stateFile(), fs, { x: b.x, y: b.y, width: b.width, height: b.height, maximized: w.isMaximized() }); } catch { /* bỏ qua */ }
+}
+
+// Lùi / tiến trong lịch sử của cửa sổ, nhưng chỉ tới trang softe.ai: không bao giờ về màn chờ hay trang mất mạng của app (màn chờ tải xong là gọi softe.ai lại).
+function step(w, delta) {
+  try {
+    if (!w || w.isDestroyed()) return;
+    const h = w.webContents.navigationHistory;
+    if (!h) return;
+    const entry = h.getEntryAtIndex(h.getActiveIndex() + delta);
+    if (entry && allowedHost(entry.url, cfg.site)) h.goToOffset(delta);
+  } catch { /* không có lịch sử */ }
+}
+
+// Tải tệp về như trình duyệt: thẳng vào thư mục Tải xuống, tên an toàn, không ghi đè, báo khi xong (downloads.js). App không bao giờ mở tệp tải về.
+function onDownload(e, item) {
+  const w = win && !win.isDestroyed() ? win : null;
+  const t = say();
+  let file = null;
+  try {
+    file = downloads.uniquePath(app.getPath('downloads'), downloads.safeName(item.getFilename()), fs.existsSync);
+    item.setSavePath(file);
+  } catch { return; }
+  item.on('updated', (ev, state) => {
+    if (state === 'progressing') showProgress(w, item.getReceivedBytes(), item.getTotalBytes());
+  });
+  item.once('done', (ev, state) => {
+    clearProgress(w);
+    if (state === 'cancelled') return;
+    const ok = state === 'completed';
+    if (ok && process.platform === 'darwin' && app.dock && app.dock.downloadFinished) app.dock.downloadFinished(file);
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title: ok ? t.downloaded : t.downloadFailed, body: ok ? `${path.basename(file)}\n${t.downloadFolder}` : path.basename(file), silent: !ok });
+    if (ok) n.on('click', () => shell.showItemInFolder(file));
+    n.show();
+  });
+}
+
 function create() {
+  const bounds = windowstate.boundsFor(windowstate.read(stateFile(), fs), safeDisplays());
   win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 900, minHeight: 600, title: 'Softe', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    ...bounds, minWidth: windowstate.MIN.width, minHeight: windowstate.MIN.height, title: 'Softe', icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: pages.backgroundFor(nativeTheme.shouldUseDarkColors), // bằng nền màn chờ: không nháy trắng
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
                       preload: path.join(__dirname, 'preload.js') },
   });
   const w = win; // cửa sổ này (mã mới bên dưới không đụng tới `win` toàn cục, vì cửa sổ khác có thể thay nó)
+  const saved = windowstate.read(stateFile(), fs);
+  if (saved && saved.maximized && typeof w.maximize === 'function') w.maximize();
+  w.on('close', () => rememberWindow(w));
   // Link ra ngoài: ứng dụng của máy (external ở trên). Cửa sổ con và menu chuột phải: guard(), rightClick().
   win.webContents.on('did-create-window', (child) => guard(child.webContents));
   rightClick(win.webContents);
@@ -299,7 +351,12 @@ function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(plat === 'mac' ? [{ role: 'appMenu' }] : []),
     { role: 'editMenu', submenu: EDIT_SUBMENU }, { role: 'viewMenu' },
-    { label: t.goTo, submenu: links.GO_TO.map((p) => ({ label: t[p.id], accelerator: p.accelerator, click: () => go(links.pageUrl(p.path, cfg.site)) })) },
+    { label: t.goTo, submenu: [
+      ...links.GO_TO.map((p) => ({ label: t[p.id], accelerator: p.accelerator, click: () => go(links.pageUrl(p.path, cfg.site)) })),
+      { type: 'separator' },
+      { label: t.back, accelerator: process.platform === 'darwin' ? 'Cmd+[' : 'Alt+Left', click: () => step(win, -1) },
+      { label: t.forward, accelerator: process.platform === 'darwin' ? 'Cmd+]' : 'Alt+Right', click: () => step(win, 1) },
+    ] },
     { role: 'windowMenu' },
     { label: t.help, submenu: [
       { label: t.checkUpdate, click: () => checkUpdate(true) },
@@ -319,6 +376,11 @@ function refreshLanguage(url) {
 
 app.whenReady().then(() => {
   if (!primary) return; // lần mở thứ hai: đã chuyển dòng lệnh cho app đang chạy, đang thoát, không mở cửa sổ
+  // Hộp "Giới thiệu Softe" (Mac): tên, phiên bản, công ty, biểu tượng mới.
+  if (typeof app.setAboutPanelOptions === 'function') {
+    app.setAboutPanelOptions({ applicationName: 'Softe', applicationVersion: app.getVersion(), copyright: `© 2026 ${brand.COMPANY}`, iconPath: path.join(__dirname, '..', 'build', 'icon.png') });
+  }
+  session.defaultSession.on('will-download', onDownload);
   tagRequests();
   try {
     localBridge = require('./local').install({ electron, cfg, version: app.getVersion(), risky: startup.risky, userData: app.getPath('userData') });
