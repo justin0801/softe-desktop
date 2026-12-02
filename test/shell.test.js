@@ -297,7 +297,6 @@ test('mọi trang: CSP nghiêm, không tải gì từ mạng, không mã chạy 
     assert.deepStrictEqual(dirs['default-src'], ["'none'"], `${f}: default-src 'none'`);
     assert.deepStrictEqual(dirs['img-src'], ["'self'"]);
     assert.deepStrictEqual(dirs['style-src'], ["'self'"]);
-    assert.deepStrictEqual(dirs['font-src'], ["'self'"], `${f}: phông chỉ từ tệp trong app`);
     assert.deepStrictEqual(dirs['script-src'], ["'self'"]);
     assert.deepStrictEqual(dirs['base-uri'], ["'none'"]);
     assert.deepStrictEqual(dirs['form-action'], ["'none'"]);
@@ -320,13 +319,7 @@ test('mọi trang: CSP nghiêm, không tải gì từ mạng, không mã chạy 
     assert.ok(!/(^|[^:\w])\/\/[a-z0-9.-]+\.[a-z]/i.test(body.replace(/\/\/[^\n]*\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '')), `${f}: không địa chỉ // ngoài`);
   }
   const css = read(PAGES, 'page.css');
-  // Không tải gì từ ngoài app: không @import; url() chỉ có trong @font-face và chỉ tới phông Be Vietnam Pro nằm trong app (fonts/, giấy phép OFL).
-  assert.ok(!/@import/i.test(css), 'css không @import');
-  const urls = [...css.matchAll(/url\(\s*["']?([^"')]*)["']?\s*\)/gi)].map((m) => m[1]);
-  assert.deepStrictEqual(urls.sort(), ['fonts/BeVietnamPro-Regular.ttf', 'fonts/BeVietnamPro-SemiBold.ttf'], 'chỉ hai phông trong app');
-  assert.strictEqual((css.match(/@font-face/gi) || []).length, 2);
-  for (const u of urls) assert.ok(fs.existsSync(path.join(PAGES, u)), `${u} phải có trong app`);
-  assert.ok(fs.existsSync(path.join(PAGES, 'fonts', 'OFL.txt')), 'giấy phép phông đi kèm');
+  assert.ok(!/url\s*\(|@import|@font-face/i.test(css), 'css không tải gì (không url(), @import, @font-face)');
   for (const f of ['calm.js', 'retry.js']) {
     assert.ok(!/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import|require|eval|Function|postMessage|localStorage|sessionStorage|indexedDB|document\.cookie|window\.open|innerHTML|outerHTML|document\.write)\b/.test(read(PAGES, f)), `${f}: không gọi mạng, không lưu gì, không chạy chuỗi`);
   }
@@ -357,7 +350,7 @@ test('page.css: nền sáng/tối bằng đúng màu nền cửa sổ; không c�
   const dark = /--bg:\s*(#[0-9a-f]{6})/i.exec(css.slice(darkAt))[1];
   assert.strictEqual(light.toLowerCase(), shell.BACKGROUNDS.light.toLowerCase());
   assert.strictEqual(dark.toLowerCase(), shell.BACKGROUNDS.dark.toLowerCase());
-  assert.match(css, /body\s*{[^}]*background-color:\s*var\(--bg\)/, 'màu nền đặc bằng màu nền cửa sổ (dưới lớp cực quang)');
+  assert.match(css, /body\s*{[^}]*background:\s*var\(--bg\)/);
   // một Mochi cử động là đủ: trang không thêm hình động (chuyển động nằm trong tệp SVG)
   assert.ok(!/@keyframes|animation\s*:|transition\s*:/i.test(css), 'css không có animation / transition');
 });
@@ -505,7 +498,7 @@ test('main.js: nối dây đúng (mã nguồn): màn chờ, did-finish-load, did
   assert.match(main, /const nextPage = \(\) => \(next && allowedHost\(next, cfg\.site\) \? next : cfg\.site\);/);
   // trang mất mạng
   assert.match(createBody, /on\('did-fail-load', \(e, errorCode, errorDescription, validatedURL, isMainFrame\) =>/);
-  assert.match(createBody, /pages\.failureMatters\(\{ errorCode, isMainFrame, validatedURL \}, cfg\.site\)\) openOffline\(w\)/);
+  assert.match(createBody, /pages\.failureMatters\(\{ errorCode, isMainFrame, validatedURL \}, cfg\.site\)\) \{[^}]*next = validatedURL;\s*openOffline\(w\);\s*\}/);
   assert.match(main, /function openOffline\(w\)[\s\S]*?w\.loadFile\(pages\.pagePath\(pages\.offlinePage\(pages\.pageLang\(app\.getLocale\(\)\)\)\), \{ query: pages\.offlineQuery\(s\.tries\) \}\)/);
   assert.match(main, /s\.tries = pages\.nextTries\(s\.tries\);\s*s\.ours = true;/);
   // thử lại bằng #retry
@@ -694,35 +687,31 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(main, /context\.contextTemplate\(params, say\(\), \{ open: external, copy: \(text\) => clipboard\.writeText\(text\) \}\)/);
   assert.match(main, /d\.requestHeaders\['X-Softe-Client'\] = CLIENT/);
   assert.match(main, /const CLIENT = plat === 'mac' \? 'desktop-mac' : 'desktop-win'/);
-  assert.match(main, /cb\(allowedPermission\(permission, details\.requestingUrl, cfg\.site\)\)/);
-  assert.match(main, /setPermissionCheckHandler\(\(wc, permission, origin\) => allowedPermission\(permission, origin, cfg\.site\)\)/);
+  assert.match(main, /cb\(allowedPermission\(permission, details\.requestingUrl, cfg\.site, details\)\)/);
+  assert.match(main, /setPermissionCheckHandler\(\(wc, permission, origin, details\) => allowedPermission\(permission, origin, cfg\.site, details\)\)/);
   assert.match(main, /const cfg = resolve\(app\.isPackaged\)/);
   assert.match(main, /require\('\.\/updater'\)/);
-  assert.match(main, /updater\.check\(cfg\.api, plat, app\.getVersion\(\)\)/);
+  assert.match(main, /updater\.check\(cfg\.api, plat, app\.getVersion\(\), updateFetch\(\)\)/);
   assert.match(main, /updater\.download\(/);
-  // Hai trang riêng của app không có đường nào ra ngoài (không IPC, không cầu nối cho chúng). Từ 1.4.0 app có MỘT cầu nối duy nhất cho trang softe.ai:
-  // window.softeLocal (đọc PDF trên máy): main chỉ đưa ipcMain cho local.install, cầu nối nằm ở preload.js, và local/index.js kiểm người gọi (test/local.test.js).
-  assert.ok(!/ipcRenderer|contextBridge|executeJavaScript|insertCSS|webContents\.send|\.postMessage|protocol\.(handle|register)/.test(main));
-  assert.strictEqual(count(/ipcMain/g), 2, 'ipcMain chỉ để đưa cho local.install');
-  assert.match(main, /local\.install\(\{ ipcMain, BrowserWindow, session, app, powerMonitor, cfg, getMode: \(\) => prefs\.local, version: app\.getVersion\(\) \}\)/);
-  // preload: MỘT đối tượng đóng băng `softeLocal`, không gì khác
+  // trang của app không có đường nào ra ngoài: không IPC, không cầu nối, không chạy mã trong trang
+  assert.ok(!/ipcMain|ipcRenderer|contextBridge|executeJavaScript|insertCSS|webContents\.send|\.postMessage|protocol\.(handle|register)/.test(main));
+  // preload (từ bản có xử lý tệp trên máy): đúng MỘT đối tượng đóng băng `softeLocal` với ba thứ (version, capabilities, extract), chỉ cho trang http(s); không đưa ipcRenderer ra trang
   const pre = codeOnly(read(SRC, 'preload.js'));
   assert.strictEqual((pre.match(/exposeInMainWorld\(/g) || []).length, 1);
-  assert.match(pre, /exposeInMainWorld\('softeLocal', Object\.freeze\(\{\s*version: 1,\s*capabilities:/);
-  assert.ok(!/require\((?!'electron'\))/.test(pre), 'preload chỉ nhận electron');
-  assert.ok(!/fs|child_process|process\.env|shell|clipboard/.test(pre.replace(/ipcRenderer\.invoke/g, '')), 'preload không đụng tệp, lệnh, môi trường');
+  assert.match(pre, /exposeInMainWorld\('softeLocal', Object\.freeze\(\{\s*version: 1,\s*capabilities:[^\n]*\n\s*extract:/);
+  assert.match(pre, /if \(location\.protocol === 'https:' \|\| location\.protocol === 'http:'\)/);
+  assert.ok(!/exposeInMainWorld\([^)]*ipcRenderer|require\('(fs|child_process|path|os)'\)|process\.env|shell\./.test(pre));
+  assert.deepStrictEqual([...pre.matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map((x) => x[1]).sort(), ['softe-local:capabilities', 'softe-local:extract', 'softe-local:hello']);
   // không Mochi ở hộp thoại cập nhật hay menu, biểu tượng app giữ nguyên
   assert.ok(!/mochi/i.test(main.replace(/pages\.|require\('\.\/shell'\)/g, '')), 'main.js không nhắc Mochi trong mã');
   assert.match(main, /icon: path\.join\(__dirname, '\.\.', 'build', 'icon\.png'\)/);
 });
 
-test('đóng gói: trang, phông và hình Mochi nằm trong "files" của electron-builder; biểu tượng của nhận diện mới', () => {
+test('đóng gói: trang và hình Mochi nằm trong "files" của electron-builder, không đổi biểu tượng', () => {
   const pkg = JSON.parse(read(ROOT, 'package.json'));
   assert.ok(pkg.build.files.includes('src/**/*'), 'src/pages và src/mochi vào gói');
-  assert.strictEqual(pkg.build.mac.icon, 'build/icon-mac.png', 'Mac: biểu tượng có lề trong suốt như Big Sur');
+  assert.strictEqual(pkg.build.mac.icon, 'build/icon.png');
   assert.strictEqual(pkg.build.win.icon, 'build/icon.png');
-  assert.ok(pkg.build.files.includes('build/icon.png'), 'biểu tượng cửa sổ vào gói');
-  assert.ok(fs.existsSync(path.join(ROOT, 'build', 'icon-mac.png')));
   assert.strictEqual(pkg.main, 'src/main.js');
   assert.ok(fs.existsSync(path.join(ROOT, 'build', 'icon.png')));
 });

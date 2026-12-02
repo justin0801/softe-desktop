@@ -1,6 +1,6 @@
 'use strict';
-const { app, BrowserWindow, shell, dialog, Menu, session, nativeTheme, clipboard, Notification, ipcMain, screen, powerMonitor } = require('electron');
-const fs = require('node:fs');
+const { app, BrowserWindow, shell, dialog, Menu, session, nativeTheme, clipboard } = require('electron');
+const electron = require('electron'); // cả bộ, đưa cho phần xử lý tệp trên máy (src/local)
 const path = require('node:path');
 const os = require('node:os');
 const { resolve, allowedHost, allowedPermission, externalOk } = require('./config');
@@ -10,21 +10,22 @@ const links = require('./deeplink'); // đường dẫn softe:// và menu "Đi t
 const attention = require('./attention'); // phiên Softe Code đợi người dùng: nháy thanh tác vụ / nảy Dock (phần thuần ở attention.js)
 const texts = require('./texts'); // chữ của chính app (menu, hộp thoại, lối tắt) tiếng Việt và tiếng Anh: phần thuần ở texts.js
 const context = require('./context'); // menu chuột phải (Sao chép, Dán, mở link...): phần thuần ở context.js
-const settings = require('./settings'); // cài đặt của app (userData/settings.json): "Xử lý trên máy này", vị trí cửa sổ
-const windowstate = require('./windowstate'); // nhớ cỡ và vị trí cửa sổ
-const downloads = require('./downloads'); // tải tệp về thư mục Tải xuống: tên an toàn, báo khi xong
-const localRules = require('./local/rules');
-const brand = require('./brand'); // màu, tên công ty của nhận diện
-const local = require('./local'); // đọc PDF ngay trên máy (window.softeLocal): cửa sổ ẩn bị nhốt, xem src/local/index.js
+const hardening = require('./hardening'); // rào chắn chung cho mọi cửa sổ (không webview, chuyển hướng ra ngoài, chứng chỉ sai, quyền thiết bị) + che khóa trong nhật ký
+const nag = require('./update-nag'); // "Để sau" cho bản cập nhật không bắt buộc: nhắc lại sau 24 giờ (phần thuần ở update-nag.js)
+const fs = require('node:fs');
+const posture = require('./posture'); // kiểm tư thế an ninh lúc khởi động: chỉ cảnh báo, không bao giờ chặn app mở
 
 const cfg = resolve(app.isPackaged);
+// Xử lý tệp trên máy (src/local): địa chỉ riêng cho cửa sổ ẩn phải đăng ký TRƯỚC khi app sẵn sàng. Hỏng thì tính năng tự tắt, app vẫn mở bình thường.
+try { require('./local/worker-host').registerScheme(electron.protocol); } catch (e) { console.warn('local scheme:', hardening.redact(e)); }
+const startup = posture.audit({ argv: process.argv, env: process.env, packaged: app.isPackaged });
+if (startup.warnings.length) console.warn('softe posture:', startup.warnings.join(','));
+let localBridge = null; // ô cửa window.softeLocal (null nếu không dựng được)
 const plat = updater.platformKey();
 const CLIENT = plat === 'mac' ? 'desktop-mac' : 'desktop-win';
 const CHECK_EVERY = 4 * 60 * 60 * 1000;
 let win = null;
 let busy = false;
-let prefs = settings.normalize(null); // cài đặt của app; nạp lúc app sẵn sàng (whenReady)
-let bridge = null;     // cầu nối đọc PDF trên máy (local.install)
 let started = false; // cửa sổ đầu tiên đã được tạo (whenReady): trước đó đường dẫn softe:// chỉ được để dành
 // Trang softe.ai sẽ mở ở lần tải tới thay cho trang chủ: đường dẫn softe://, menu "Đi tới", lối tắt của Dock / danh sách nhảy. Giữ tới khi một trang
 // softe.ai thật sự vào được (did-navigate), nên mất mạng rồi "Thử lại" vẫn mở đúng trang đó. Windows / Linux: app được mở bằng một đường dẫn softe://.
@@ -116,6 +117,18 @@ function callPerson(w) {
 // Link ra ngoài: ứng dụng của máy (trình duyệt, thư, điện thoại). Chỉ http(s), mailto và tel, đã kiểm (config.externalOk): không kiểu nào khác.
 function external(url) { if (externalOk(url)) shell.openExternal(url); }
 
+// Trang có cảnh báo "chưa lưu" (beforeunload: trình dựng phim, trang kết quả, trang xây website đại lý): Electron không tự hiện gì và âm thầm chặn việc
+// đóng cửa sổ, tải lại, chuyển trang. Hỏi người dùng như trình duyệt: "Rời đi" cho qua, "Ở lại" giữ trang.
+function askLeave(contents) {
+  contents.on('will-prevent-unload', (e) => {
+    const t = say();
+    const owner = BrowserWindow.fromWebContents(contents);
+    const box = { type: 'question', buttons: [t.leavePage, t.stayPage], defaultId: 1, cancelId: 1, title: t.leaveTitle, message: t.leaveTitle, detail: t.leaveDetail };
+    const choice = owner ? dialog.showMessageBoxSync(owner, box) : dialog.showMessageBoxSync(box);
+    if (choice === 0) e.preventDefault(); // preventDefault ở đây = bỏ qua cảnh báo của trang, cho rời
+  });
+}
+
 // Cửa sổ con (link target=_blank tới chính softe.ai) và cửa sổ con của nó: cùng luật như cửa sổ chính (chỉ softe.ai trong cửa sổ, còn lại ra ngoài), cùng menu chuột phải.
 function guard(contents) {
   contents.setWindowOpenHandler(({ url }) => {
@@ -128,6 +141,7 @@ function guard(contents) {
   });
   contents.on('did-create-window', (child) => guard(child.webContents));
   rightClick(contents);
+  askLeave(contents);
 }
 
 // Menu chuột phải như trình duyệt: Sao chép / Dán trong ô nhập, mở và sao chép link. Chỉ dựng menu từ thông tin của lần bấm (context.js), không đọc trang.
@@ -138,78 +152,18 @@ function rightClick(contents) {
   });
 }
 
-// Vùng làm việc của các màn hình (cho windowstate); lỗi thì coi như không biết (cửa sổ mở ở chỗ mặc định).
-function safeDisplays() {
-  try { return screen.getAllDisplays().map((d) => d.workArea); } catch { return []; }
-}
-// Nhớ cỡ / vị trí cửa sổ khi đóng (lỗi ghi không làm gì).
-function rememberWindow(w) {
-  try {
-    const b = w.getNormalBounds();
-    prefs = { ...prefs, window: { x: b.x, y: b.y, width: b.width, height: b.height, maximized: w.isMaximized() } };
-    settings.save(app.getPath('userData'), prefs);
-  } catch { /* không nhớ được: lần sau mở ở chỗ mặc định */ }
-}
-
-// Lùi / tiến trong lịch sử của cửa sổ, nhưng chỉ tới trang softe.ai: không bao giờ về màn chờ hay trang mất mạng của app (màn chờ tải xong là gọi softe.ai lại).
-function step(w, delta) {
-  try {
-    if (!w || w.isDestroyed()) return;
-    const h = w.webContents.navigationHistory;
-    if (!h) return;
-    const entry = h.getEntryAtIndex(h.getActiveIndex() + delta);
-    if (entry && allowedHost(entry.url, cfg.site)) h.goToOffset(delta);
-  } catch { /* không có lịch sử */ }
-}
-
-// Đổi "Xử lý trên máy này" (Luôn dùng máy chủ / Tự động): nhớ trong cài đặt của app, dựng lại menu cho dấu chọn đúng.
-function setLocalMode(mode) {
-  prefs = { ...prefs, local: localRules.normalizeMode(mode) };
-  settings.save(app.getPath('userData'), prefs);
-  installMenu();
-}
-
-// Tải tệp về như trình duyệt: thẳng vào thư mục Tải xuống, tên an toàn, không ghi đè, báo khi xong (downloads.js). App không bao giờ mở tệp tải về.
-function onDownload(e, item) {
-  const w = win && !win.isDestroyed() ? win : null;
-  const t = say();
-  let file = null;
-  try {
-    file = downloads.uniquePath(app.getPath('downloads'), downloads.safeName(item.getFilename()), fs.existsSync);
-    item.setSavePath(file);
-  } catch { return; }
-  item.on('updated', (ev, state) => {
-    if (!w || w.isDestroyed() || state !== 'progressing') return;
-    const p = downloads.progress(item.getReceivedBytes(), item.getTotalBytes());
-    if (p >= 0) w.setProgressBar(p); else w.setProgressBar(2, { mode: 'indeterminate' });
-  });
-  item.once('done', (ev, state) => {
-    if (w && !w.isDestroyed()) w.setProgressBar(-1);
-    if (state === 'cancelled') return;
-    const ok = state === 'completed';
-    if (ok && process.platform === 'darwin' && app.dock && app.dock.downloadFinished) app.dock.downloadFinished(file);
-    if (!Notification.isSupported()) return;
-    const n = new Notification({ title: ok ? t.downloaded : t.downloadFailed, body: ok ? `${path.basename(file)}\n${t.downloadFolder}` : path.basename(file), silent: !ok });
-    if (ok) n.on('click', () => shell.showItemInFolder(file));
-    n.show();
-  });
-}
-
 function create() {
-  const bounds = windowstate.boundsFor(prefs.window, safeDisplays());
   win = new BrowserWindow({
-    ...bounds, minWidth: windowstate.MIN.width, minHeight: windowstate.MIN.height, title: 'Softe', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    width: 1280, height: 860, minWidth: 900, minHeight: 600, title: 'Softe', icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: pages.backgroundFor(nativeTheme.shouldUseDarkColors), // bằng nền màn chờ: không nháy trắng
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
                       preload: path.join(__dirname, 'preload.js') },
   });
   const w = win; // cửa sổ này (mã mới bên dưới không đụng tới `win` toàn cục, vì cửa sổ khác có thể thay nó)
-  if (bridge) bridge.trust(w.webContents); // chỉ cửa sổ chính này gọi được window.softeLocal (không cửa sổ con)
-  if (prefs.window && prefs.window.maximized && typeof w.maximize === 'function') w.maximize();
-  w.on('close', () => rememberWindow(w));
   // Link ra ngoài: ứng dụng của máy (external ở trên). Cửa sổ con và menu chuột phải: guard(), rightClick().
   win.webContents.on('did-create-window', (child) => guard(child.webContents));
   rightClick(win.webContents);
+  askLeave(win.webContents);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (allowedHost(url, cfg.site)) return { action: 'allow' };
     external(url);
@@ -220,7 +174,11 @@ function create() {
   });
   // Mất mạng: lỗi mạng của khung chính, của địa chỉ softe.ai, thì hiện trang mất mạng của app (bỏ qua -3, khung con, địa chỉ lạ).
   w.webContents.on('did-fail-load', (e, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    if (pages.failureMatters({ errorCode, isMainFrame, validatedURL }, cfg.site)) openOffline(w);
+    if (pages.failureMatters({ errorCode, isMainFrame, validatedURL }, cfg.site)) {
+      // Nhớ đúng trang đang mở (failureMatters đã kiểm: khung chính, địa chỉ softe.ai) để "Thử lại" / tự thử lại về đó chứ không về trang chủ.
+      next = validatedURL;
+      openOffline(w);
+    }
   });
   // Màn chờ vẽ xong thì gọi softe.ai (không hẹn giờ, không chờ thêm): mỗi lần màn chờ tải xong, kể cả sau khi người dùng bấm Tải lại
   // lúc còn chờ (lượt tải softe.ai đang chạy bị hủy, màn chờ tải lại, nên phải gọi lại). Tệp màn chờ hỏng thì trang lỗi của Chromium
@@ -258,36 +216,63 @@ function create() {
 
 // Máy chủ thấy đây là app máy tính (không phải bản web).
 function tagRequests() {
+  hardening.install({ app, session, site: cfg.site, external });
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${cfg.api.replace(/\/v1$/, '')}/*`] }, (d, cb) => {
     d.requestHeaders['X-Softe-Client'] = CLIENT;
     cb({ requestHeaders: d.requestHeaders });
   });
   // Chỉ cấp micro (nói chuyện, thu giọng), sao chép, toàn màn hình, và chỉ cho softe.ai (config.allowedPermission); mọi quyền khác từ chối.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-    cb(allowedPermission(permission, details.requestingUrl, cfg.site));
+    cb(allowedPermission(permission, details.requestingUrl, cfg.site, details));
   });
-  session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => allowedPermission(permission, origin, cfg.site));
+  session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => allowedPermission(permission, origin, cfg.site, details));
+}
+
+// fetch của Electron (net.fetch) đi theo proxy / PAC của hệ thống như trang web; fetch của Node thì không (máy ở mạng công ty hay trường sẽ không cập nhật được).
+// Chưa có (bản giả khi test) thì để updater dùng fetch mặc định.
+const updateFetch = () => (electron.net && typeof electron.net.fetch === 'function' ? (url, o) => electron.net.fetch(url, o) : undefined);
+
+// Thanh tiến độ trên biểu tượng app (Mac: Dock, Windows: thanh tác vụ). Không có cửa sổ thì bỏ qua.
+function showProgress(w, got, total) {
+  if (!w || w.isDestroyed() || typeof w.setProgressBar !== 'function') return;
+  if (total && total > 0) w.setProgressBar(Math.min(0.99, got / total));
+  else w.setProgressBar(2, { mode: 'indeterminate' });
+}
+function clearProgress(w) {
+  if (w && !w.isDestroyed() && typeof w.setProgressBar === 'function') w.setProgressBar(-1);
 }
 
 async function checkUpdate(manual) {
-  if (busy || !plat) return;
+  if (!plat) return;
+  if (busy) { if (manual) dialog.showMessageBox(win, { message: say().updateBusy }); return; }
   busy = true;
+  let chosen = false; // người dùng đã bấm "Cập nhật ngay": lỗi từ lúc đó phải được nói ra, dù là lần tự kiểm tra
+  const owner = win;
   try {
-    const info = await updater.check(cfg.api, plat, app.getVersion());
+    const info = await updater.check(cfg.api, plat, app.getVersion(), updateFetch());
     const t = say();
     if (!info) { if (manual) dialog.showMessageBox(win, { message: t.upToDate }); return; }
+    const stateFile = path.join(app.getPath('userData'), nag.NAME);
+    if (!nag.shouldAsk({ manual, required: info.required, version: info.version }, nag.read(stateFile, fs), Date.now())) return;
     const ask = await dialog.showMessageBox(win, {
       type: 'info', buttons: [t.updateNow, info.required ? t.quit : t.later], defaultId: 0,
       message: `${t.newVersion} ${info.version}`, detail: info.notes || t.notesFallback,
     });
-    if (ask.response !== 0) { if (info.required) app.quit(); return; }
+    if (ask.response !== 0) {
+      if (info.required) app.quit(); else nag.remember(stateFile, fs, info.version, Date.now());
+      return;
+    }
+    chosen = true;
     const ext = plat === 'mac' ? 'dmg' : 'exe';
-    const file = await updater.download(info, path.join(os.tmpdir(), `softe-update-${info.version}.${ext}`));
-    await shell.openPath(file); // Mac: mở ổ .dmg, kéo vào Applications. Windows: chạy trình cài.
+    const file = await updater.download(info, path.join(os.tmpdir(), `softe-update-${info.version}.${ext}`), updateFetch(),
+      (got, total) => showProgress(owner, got, total));
+    clearProgress(owner);
+    const failed = await shell.openPath(file); // Mac: mở ổ .dmg, kéo vào Applications. Windows: chạy trình cài. Trả chuỗi lỗi (rỗng nếu được).
+    if (failed) { dialog.showErrorBox(say().updateFailedTitle, say().updateOpenFailedBody); return; } // không thoát: người dùng không được mất phiên làm việc khi chưa cài được gì
     app.quit();
   } catch (e) {
-    if (manual) dialog.showErrorBox(say().updateFailedTitle, say().updateFailedBody);
-  } finally { busy = false; }
+    if (manual || chosen) dialog.showErrorBox(say().updateFailedTitle, say().updateFailedBody);
+  } finally { clearProgress(owner); busy = false; }
 }
 
 // Lối tắt ngoài cửa sổ, đều mở Softe Code: menu của biểu tượng Dock (Mac), danh sách nhảy của biểu tượng trên thanh tác vụ (Windows:
@@ -314,20 +299,12 @@ function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(plat === 'mac' ? [{ role: 'appMenu' }] : []),
     { role: 'editMenu', submenu: EDIT_SUBMENU }, { role: 'viewMenu' },
-    { label: t.goTo, submenu: [
-      ...links.GO_TO.map((p) => ({ label: t[p.id], accelerator: p.accelerator, click: () => go(links.pageUrl(p.path, cfg.site)) })),
-      { type: 'separator' },
-      { label: t.back, accelerator: process.platform === 'darwin' ? 'Cmd+[' : 'Alt+Left', click: () => step(win, -1) },
-      { label: t.forward, accelerator: process.platform === 'darwin' ? 'Cmd+]' : 'Alt+Right', click: () => step(win, 1) },
-    ] },
+    { label: t.goTo, submenu: links.GO_TO.map((p) => ({ label: t[p.id], accelerator: p.accelerator, click: () => go(links.pageUrl(p.path, cfg.site)) })) },
     { role: 'windowMenu' },
     { label: t.help, submenu: [
-      { label: t.localTitle, submenu: [
-        { label: t.localServer, type: 'radio', checked: prefs.local !== 'auto', click: () => setLocalMode('server') },
-        { label: t.localAuto, type: 'radio', checked: prefs.local === 'auto', click: () => setLocalMode('auto') },
-      ] },
-      { type: 'separator' },
       { label: t.checkUpdate, click: () => checkUpdate(true) },
+      ...(localBridge ? [{ type: 'separator' }, { label: t.localFiles, type: 'checkbox', checked: localBridge.enabled,
+                           click: () => { localBridge.setEnabled(!localBridge.enabled); installMenu(); } }] : []),
     ] },
   ]));
 }
@@ -342,14 +319,10 @@ function refreshLanguage(url) {
 
 app.whenReady().then(() => {
   if (!primary) return; // lần mở thứ hai: đã chuyển dòng lệnh cho app đang chạy, đang thoát, không mở cửa sổ
-  // Hộp "Giới thiệu Softe" (Mac): tên, phiên bản, công ty, biểu tượng mới.
-  if (typeof app.setAboutPanelOptions === 'function') {
-    app.setAboutPanelOptions({ applicationName: 'Softe', applicationVersion: app.getVersion(), copyright: `© 2026 ${brand.COMPANY}`, iconPath: path.join(__dirname, '..', 'build', 'icon.png') });
-  }
-  prefs = settings.load(app.getPath('userData'));
-  bridge = local.install({ ipcMain, BrowserWindow, session, app, powerMonitor, cfg, getMode: () => prefs.local, version: app.getVersion() });
-  session.defaultSession.on('will-download', onDownload);
   tagRequests();
+  try {
+    localBridge = require('./local').install({ electron, cfg, version: app.getVersion(), risky: startup.risky, userData: app.getPath('userData') });
+  } catch (e) { console.warn('local bridge:', hardening.redact(e)); localBridge = null; }
   started = true;
   create();
   installMenu();

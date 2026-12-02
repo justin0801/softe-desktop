@@ -1,18 +1,15 @@
 'use strict';
-// Cầu nối DUY NHẤT giữa trang softe.ai và app: `window.softeLocal` (hợp đồng CỐ ĐỊNH với web, softe-fe src/lib/local-extract.ts):
-//   version: 1, capabilities(), extract(bytes, { name, kind: 'pdf' }).
-// Không có hàm đọc đường dẫn, tệp, biến môi trường hay chạy lệnh; chỉ nhận byte của tệp người dùng vừa chọn trong trang. Main kiểm người gọi
-// (khung trên cùng của cửa sổ chính, đúng gốc softe.ai) trước mỗi lời gọi (src/local/index.js). Đối tượng đóng băng.
+// Trang riêng của app (màn chờ, mất mạng) không có gì từ máy. Trang softe.ai (http / https) chỉ có MỘT đối tượng đóng băng, `window.softeLocal`,
+// với ba lời gọi (softe-be/docs/ung-dung-may-tinh-chay-cuc-bo.md, mục 10.2). Không đưa ipcRenderer, đường dẫn, tệp hay biến môi trường ra trang;
+// main kiểm lại mọi thứ (khung trên cùng, địa chỉ, mã dùng cho cả lần tải trang này, kích thước, nhịp).
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('softeLocal', Object.freeze({
-  version: 1,
-  capabilities: () => ipcRenderer.invoke('softe-local:capabilities'),
-  extract: (bytes, opts) => {
-    // Chép byte ra một Uint8Array riêng (trang không giữ được tham chiếu tới bộ nhớ đang gửi), và chỉ lấy hai trường của `opts`.
-    let copy;
-    try { copy = bytes instanceof Uint8Array ? new Uint8Array(bytes) : bytes instanceof ArrayBuffer ? new Uint8Array(bytes.slice(0)) : null; } catch { copy = null; }
-    const o = opts && typeof opts === 'object' ? { name: String(opts.name).slice(0, 300), kind: String(opts.kind) } : null;
-    return ipcRenderer.invoke('softe-local:extract', copy, o);
-  },
-}));
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  let token = null; // mã của lần tải trang này: preload chạy lại mỗi lần tải nên mã cũ không dùng lại được
+  const hello = () => { if (!token) token = ipcRenderer.invoke('softe-local:hello'); return token; };
+  contextBridge.exposeInMainWorld('softeLocal', Object.freeze({
+    version: 1,
+    capabilities: () => ipcRenderer.invoke('softe-local:capabilities'),
+    extract: async (bytes, opts) => ipcRenderer.invoke('softe-local:extract', await hello(), { bytes, name: opts && opts.name, kind: opts && opts.kind }),
+  }));
+}

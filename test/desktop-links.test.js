@@ -39,11 +39,11 @@ test('lần mở đầu bằng đường dẫn (Windows): màn chờ trước, r
   m.fail(-106, GH_PAGE); m.navigate(`${PAGES_URL}/offline.vi.html?n=1`);
   m.inPage(`${PAGES_URL}/offline.vi.html?n=1#retry`);
   assert.deepStrictEqual(m.urls(), [GH_PAGE, GH_PAGE]);
-  // trang vào được (did-navigate tới softe.ai): quên đường dẫn, lần sau là trang chủ như thường
+  // trang vào được (did-navigate tới softe.ai): quên đường dẫn; lần mất mạng sau nhớ đúng trang vừa lỗi (/code), không phải trang chủ
   m.navigate(GH_PAGE);
   m.fail(-106, `${SITE_URL}/code`); m.navigate(`${PAGES_URL}/offline.vi.html?n=1`);
   m.inPage(`${PAGES_URL}/offline.vi.html?n=1#retry`);
-  assert.deepStrictEqual(m.urls(), [GH_PAGE, GH_PAGE, SITE_URL]);
+  assert.deepStrictEqual(m.urls(), [GH_PAGE, GH_PAGE, `${SITE_URL}/code`]);
   assert.strictEqual(m.timers.length, 2, 'không thêm hẹn giờ');
 });
 
@@ -95,18 +95,11 @@ test('Mac: đường dẫn tới trước khi app sẵn sàng (open-url) đượ
   assert.strictEqual(m.windows.length, 2);
 });
 
-const PAGES_VI = [['Softe Code', 'CmdOrCtrl+1'], ['Trò chuyện', 'CmdOrCtrl+2'], ['Tổng quan', 'CmdOrCtrl+3'], ['Dựng phim', 'CmdOrCtrl+4'], ['Tạo ảnh & video', 'CmdOrCtrl+5'],
-  ['Việc A→Z', 'CmdOrCtrl+6'], ['Dự án', 'CmdOrCtrl+7'], ['Thư viện tệp', 'CmdOrCtrl+8'], ['Tài khoản', 'CmdOrCtrl+,']];
-const PAGES_EN = [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4'], ['Create images & video', 'CmdOrCtrl+5'],
-  ['Tasks A→Z', 'CmdOrCtrl+6'], ['Projects', 'CmdOrCtrl+7'], ['Files', 'CmdOrCtrl+8'], ['Account', 'CmdOrCtrl+,']];
-const pageItems = (submenu) => submenu.slice(0, PAGES_VI.length);
-
-test('menu "Đi tới": chín trang của softe.ai (Cmd/Ctrl + 1 đến 8 và +,), rồi Quay lại / Tiến tới, giữ ngôn ngữ đang xem, nằm giữa Xem và Cửa sổ', () => {
+test('menu "Đi tới": Softe Code, Trò chuyện, Tổng quan, Dựng phim, Xưởng AI, Việc A→Z, Tạo ảnh & video, Thư viện tệp (Cmd/Ctrl + 1 đến 8), giữ ngôn ngữ đang xem, nằm giữa Xem và Cửa sổ', () => {
   const m = bootMain({ platform: 'win32' });
   assert.deepStrictEqual(m.menu.map((x) => x.role || x.label), ['editMenu', 'viewMenu', 'Đi tới', 'windowMenu', 'Trợ giúp']);
-  assert.deepStrictEqual(pageItems(goItems(m)).map((i) => [i.label, i.accelerator]), PAGES_VI);
-  assert.deepStrictEqual(goItems(m).slice(PAGES_VI.length).map((i) => i.type || [i.label, i.accelerator]), ['separator', ['Quay lại', 'Alt+Left'], ['Tiến tới', 'Alt+Right']]);
-  assert.deepStrictEqual(bootMain({ platform: 'darwin' }).menu.find((x) => x.label === 'Đi tới').submenu.slice(-2).map((i) => i.accelerator), ['Cmd+[', 'Cmd+]']);
+  assert.deepStrictEqual(goItems(m).map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Trò chuyện', 'CmdOrCtrl+2'], ['Tổng quan', 'CmdOrCtrl+3'], ['Dựng phim', 'CmdOrCtrl+4'],
+    ['Xưởng AI', 'CmdOrCtrl+5'], ['Việc A→Z', 'CmdOrCtrl+6'], ['Tạo ảnh & video', 'CmdOrCtrl+7'], ['Thư viện tệp', 'CmdOrCtrl+8']]);
   // bấm lúc còn màn chờ: để dành
   goItems(m)[0].click();
   assert.deepStrictEqual(m.urls(), []);
@@ -119,6 +112,10 @@ test('menu "Đi tới": chín trang của softe.ai (Cmd/Ctrl + 1 đến 8 và +,
   const goEn = m.menu.find((x) => x.label === 'Go to').submenu;   // trang tiếng Anh: chữ của menu cũng tiếng Anh (test "chữ của app" bên dưới)
   goEn[2].click();
   assert.deepStrictEqual(m.urls().at(-1), `${SITE_URL}/en/dashboard`, 'trang tiếng Anh thì mở bản tiếng Anh');
+  goEn[4].click();
+  assert.deepStrictEqual(m.urls().at(-1), `${SITE_URL}/en/studio/film/pro`, 'Xưởng AI: cũng mở bản tiếng Anh');
+  goEn[7].click();
+  assert.deepStrictEqual(m.urls().at(-1), `${SITE_URL}/en/files`, 'Thư viện tệp: cũng giữ tiếng Anh');
   // Mac: thêm menu app ở đầu (vai trò appMenu), "Đi tới" vẫn giữa Xem và Cửa sổ
   const mac = bootMain({ platform: 'darwin' });
   const roles = mac.menu.map((x) => x.role || x.label);
@@ -190,7 +187,7 @@ test('gọi người dùng: phiên Code đợi họ mà cửa sổ không đư�
 test('chữ của app theo trang đang xem: tiếng Việt, sang trang /en thì menu, lối tắt Dock / danh sách nhảy đổi sang tiếng Anh, về trang thường thì tiếng Việt; chỉ dựng lại khi ngôn ngữ đổi', () => {
   const m = bootMain({ platform: 'win32' });
   assert.deepStrictEqual(labels(m), ['editMenu', 'viewMenu', 'Đi tới', 'windowMenu', 'Trợ giúp']);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Trợ giúp').submenu.map((i) => i.label || i.type), ['Xử lý trên máy này', 'separator', 'Kiểm tra cập nhật']);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Trợ giúp').submenu.map((i) => i.label).filter(Boolean), ['Kiểm tra cập nhật', 'Đọc tệp PDF ngay trên máy này (thử nghiệm)']);
   const builds = () => m.events.filter((e) => e === 'menu').length;
   const tasks = () => m.events.filter((e) => e[0] === 'tasks').at(-1)[1][0];
   assert.strictEqual(builds(), 1);
@@ -198,8 +195,9 @@ test('chữ của app theo trang đang xem: tiếng Việt, sang trang /en thì 
   assert.strictEqual(builds(), 1, 'trang thường vẫn tiếng Việt: không dựng lại');
   m.navigate(`${SITE_URL}/en/chat`);
   assert.deepStrictEqual(labels(m), ['editMenu', 'viewMenu', 'Go to', 'windowMenu', 'Help']);
-  assert.deepStrictEqual(pageItems(m.menu.find((x) => x.label === 'Go to').submenu).map((i) => [i.label, i.accelerator]), PAGES_EN);
-  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Help').submenu.map((i) => i.label || i.type), ['Process on this computer', 'separator', 'Check for updates']);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Go to').submenu.map((i) => [i.label, i.accelerator]), [['Softe Code', 'CmdOrCtrl+1'], ['Chat', 'CmdOrCtrl+2'], ['Overview', 'CmdOrCtrl+3'], ['Video editor', 'CmdOrCtrl+4'],
+    ['AI workshop', 'CmdOrCtrl+5'], ['Tasks A→Z', 'CmdOrCtrl+6'], ['Images & video', 'CmdOrCtrl+7'], ['Files', 'CmdOrCtrl+8']]);
+  assert.deepStrictEqual(m.menu.find((x) => x.label === 'Help').submenu.map((i) => i.label).filter(Boolean), ['Check for updates', 'Read PDF files on this computer (beta)']);
   assert.deepStrictEqual([tasks().title, tasks().description], ['Open Softe Code', 'Open Softe Code in the Softe app'], 'danh sách nhảy (Windows) đổi theo');
   assert.strictEqual(builds(), 2);
   m.inPage(`${SITE_URL}/en/code`);                       // đổi trang tại chỗ trong web (không tải lại): vẫn tiếng Anh, không dựng lại

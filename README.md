@@ -34,7 +34,8 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
 - Mã: `src/shell.js` (phần thuần), `src/main.js` (nối dây, không hẹn giờ nào ngoài kiểm tra cập nhật), `src/pages/retry.js` (hẹn giờ thử lại nằm trong trang). Test: `test/shell.test.js` (có bài chạy thử `main.js` với Electron giả). Luật đầy đủ: `softe-be/docs/linh-vat-mochi.md` mục 3.2b.
 
 ## Softe Code trên máy tính (từ bản 1.1.0)
-- **Menu "Đi tới"** (giữa Xem và Cửa sổ): Softe Code (Cmd/Ctrl + 1), Trò chuyện (Cmd/Ctrl + 2), Tổng quan (Cmd/Ctrl + 3). Đang xem trang tiếng Anh (`/en/...`)
+- **Menu "Đi tới"** (giữa Xem và Cửa sổ): Softe Code (Cmd/Ctrl + 1), Trò chuyện (Cmd/Ctrl + 2), Tổng quan (Cmd/Ctrl + 3), Dựng phim (Cmd/Ctrl + 4), Xưởng AI (Cmd/Ctrl + 5), Việc A→Z (Cmd/Ctrl + 6),
+  Tạo ảnh & video (Cmd/Ctrl + 7), Thư viện tệp (Cmd/Ctrl + 8). Đang xem trang tiếng Anh (`/en/...`)
   thì mở bản tiếng Anh. Bấm lúc còn màn chờ thì trang được mở ngay khi màn chờ xong. (Cmd/Ctrl + K để dành cho bảng lệnh của Softe Code trên web.)
 - **Lối tắt "Mở Softe Code"**: chuột phải biểu tượng ở Dock (Mac) hoặc ở thanh tác vụ (Windows, danh sách nhảy).
 - **Đường dẫn `softe://`** mở app. Chỉ nhận đúng năm dạng (`src/deeplink.js`), mọi thứ khác bị bỏ:
@@ -91,3 +92,17 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
 - Biểu tượng: `build/icon.png` (Windows) và `build/icon-mac.png` (Mac): logo hoa năm cánh của softe.ai trên nền cực quang, 1024×1024, do `npm run brand` dựng.
 - **Cần thử trên máy thật** (chưa ai thử): đăng nhập Google và Apple qua trình duyệt rồi quay về app (Mac và Windows; Windows cần bản đã cài, vì `softe://` đăng ký lúc cài),
   mở link email / điện thoại, menu chuột phải, và thanh toán MegaPay (mở ở trình duyệt, xong quay lại app: trang tự cập nhật khi cửa sổ được xem lại).
+
+## Xử lý tệp trên máy (thử nghiệm, mặc định tắt)
+Menu **Trợ giúp → "Đọc tệp PDF ngay trên máy này (thử nghiệm)"** bật việc đọc chữ của tệp PDF ngay trên máy bạn thay vì trên máy chủ (nhanh hơn, đỡ tải cho hệ thống). Tệp vẫn được tải lên như trước.
+- Việc đọc chạy trong một cửa sổ ẩn **không có mạng và không đọc được tệp nào khác trên máy**; xong là hủy. Máy yếu, đang dùng pin hay quá nóng thì tự để máy chủ làm. PDF ảnh quét ngắn (tối đa 10 trang) được đọc bằng OCR ngay trên máy (tiếng Việt, tiếng Anh); dài hơn thì để máy chủ làm.
+- Bị tắt tự động nếu app được mở với cờ gỡ lỗi từ xa hay biến môi trường nguy hiểm (kiểm tư thế lúc khởi động, `src/posture.js`).
+- Chi tiết, luật và rủi ro: `softe-be/docs/ung-dung-may-tinh-chay-cuc-bo.md`. Mã: `src/local/`.
+
+## Thử thật trên Electron
+`npm run smoke` (Linux, cần `xvfb`): chạy thật cửa sổ ẩn đọc PDF (có chữ, ảnh quét bằng OCR), ô cửa `softeLocal` qua trang web cục bộ, và kiểm cửa sổ nhốt không ra được mạng. Không nằm trong `npm test` vì cần Electron.
+
+## Bảo mật khi dựng (cầu chì Electron)
+Khi dựng bản cài, `scripts/after-pack.js` tắt trong chương trình Electron: chạy như Node (`ELECTRON_RUN_AS_NODE`), `NODE_OPTIONS`, `--inspect`, và chỉ nạp mã từ `app.asar`.
+**Chưa đặt, chờ thử bản dựng thật trên Mac và Windows** (đặt sai là app không mở): kiểm toàn vẹn `app.asar`, `GrantFileProtocolExtraPrivileges = false` (hai trang riêng của app là tệp `file://`), mã hóa cookie (người dùng đang đăng nhập có thể bị đăng xuất một lần).
+
