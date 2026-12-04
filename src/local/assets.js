@@ -11,6 +11,7 @@ const SERVED = Object.freeze({
   'worker-page.mjs': 'text/javascript; charset=utf-8',
   'sanitize.js': 'text/javascript; charset=utf-8',
   'limits.js': 'text/javascript; charset=utf-8',
+  'pdf-pages.js': 'text/javascript; charset=utf-8',
   'pdf-text.js': 'text/javascript; charset=utf-8',
   'vendor/pdfjs/pdf.min.mjs': 'text/javascript; charset=utf-8',
   'vendor/pdfjs/pdf.worker.min.mjs': 'text/javascript; charset=utf-8',
