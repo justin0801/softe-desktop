@@ -15,11 +15,17 @@ function configFor(platform, appOutDir) {
   return config;
 }
 
-exports.configFor = configFor;
-exports.default = async function afterPack(context) {
-  const { electronPlatformName, appOutDir, packager } = context;
+// Chương trình Electron vừa dựng: Mac là thư mục .app, Windows là .exe. Linux KHÔNG phải bản phát hành (chỉ Mac và Windows); nó có để máy dựng (và kiểm thử trên Linux)
+// chạy được đúng bản đã đóng gói với cầu chì: `npx electron-builder --linux dir`.
+function exeFor({ electronPlatformName, appOutDir, packager }) {
   const name = packager.appInfo.productFilename;
-  const exe = electronPlatformName === 'darwin' ? path.join(appOutDir, `${name}.app`) : path.join(appOutDir, `${name}.exe`);
-  const config = configFor(electronPlatformName, appOutDir);
-  await flipFuses(exe, config);
+  if (electronPlatformName === 'darwin') return path.join(appOutDir, `${name}.app`);
+  if (electronPlatformName === 'win32') return path.join(appOutDir, `${name}.exe`);
+  return path.join(appOutDir, packager.executableName || name.toLowerCase());
+}
+
+exports.configFor = configFor;
+exports.exeFor = exeFor;
+exports.default = async function afterPack(context) {
+  await flipFuses(exeFor(context), configFor(context.electronPlatformName, context.appOutDir));
 };

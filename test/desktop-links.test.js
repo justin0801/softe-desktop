@@ -254,23 +254,46 @@ test('máy tiếng Anh: lúc chưa có trang thì chữ tiếng Anh; softe.ai m�
 });
 
 test('link ra ngoài: web, email và điện thoại mở bằng ứng dụng của máy; file:, javascript:, blob: và mọi kiểu khác không bao giờ; link softe.ai ở lại trong app', () => {
-  const m = bootMain();
-  m.finish(SPLASH); m.navigate(SITE_URL);
-  for (const url of ['https://example.com/a', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789']) {
-    assert.strictEqual(m.open(url).action, 'deny', `${url}: cửa sổ mới bị từ chối`);
-    assert.strictEqual(m.navigating(url), true, `${url}: không rời khỏi trang`);
+  const fresh = () => { const w = bootMain(); w.finish(SPLASH); w.navigate(SITE_URL); return w; };
+  const GOOD = ['https://example.com/a', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789'];
+  // mở bằng window.open và bằng đổi địa chỉ (will-navigate): mỗi lần đúng một lần mở, và mở đúng bản ĐÃ CHUẨN HÓA ("http://example.com" thành "http://example.com/")
+  const byOpen = fresh(); const byNav = fresh();
+  for (const url of GOOD) {
+    assert.strictEqual(byOpen.open(url).action, 'deny', `${url}: cửa sổ mới bị từ chối`);
+    assert.strictEqual(byNav.navigating(url), true, `${url}: không rời khỏi trang`);
   }
-  assert.deepStrictEqual(m.externals, ['https://example.com/a', 'https://example.com/a', 'http://example.com', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai',
-    'mailto:support@softe.ai?subject=Hello&body=Hi', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789', 'tel:+84123456789'], 'mỗi lần đúng một lần mở');
-  const before = m.externals.length;
-  for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'blob:https://softe.ai/abc', 'data:text/html,x', 'ms-msdt:/id x', 'mailto:a@b.c?attachment=C:/x', 'mailto:a@b.c?attach=x', 'vscode://x', '']) {
+  const SHOWN = ['https://example.com/a', 'http://example.com/', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789'];
+  assert.deepStrictEqual(byOpen.externals, SHOWN);
+  assert.deepStrictEqual(byNav.externals, SHOWN);
+  const m = fresh();
+  for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'blob:https://softe.ai/abc', 'data:text/html,x', 'ms-msdt:/id x', 'mailto:a@b.c?attachment=C:/x', 'mailto:a@b.c?attach=x', 'vscode://x', '', 'tel:+1;ext="x', 'tel://123']) {
     assert.strictEqual(m.open(bad).action, 'deny', bad);
     assert.strictEqual(m.navigating(bad), true, bad);
   }
-  assert.strictEqual(m.externals.length, before, 'không mở gì lạ');
+  assert.deepStrictEqual(m.externals, [], 'không mở gì lạ');
   assert.strictEqual(m.open(`${SITE_URL}/legal/terms`).action, 'allow', 'trang softe.ai mở được cửa sổ mới');
   assert.strictEqual(m.navigating(`${SITE_URL}/chat`), false, 'đi tới trang softe.ai trong cửa sổ: để yên');
-  assert.strictEqual(m.externals.length, before);
+  assert.deepStrictEqual(m.externals, []);
+  // cổng lạ của softe.ai không phải trang của app: ra trình duyệt, không ở lại trong cửa sổ
+  assert.strictEqual(m.open('https://softe.ai:8443/x').action, 'deny');
+  assert.strictEqual(m.navigating('https://softe.ai:444/x'), true);
+  assert.deepStrictEqual(m.externals, ['https://softe.ai:8443/x', 'https://softe.ai:444/x']);
+});
+
+test('trần nhịp mở link ra ngoài: vòng lặp trong trang (hay khung con bên thứ ba) chỉ mở được 8 lần mỗi 10 giây; link hỏng không tốn lượt', () => {
+  const m = bootMain();
+  m.finish(SPLASH); m.navigate(SITE_URL);
+  for (let i = 0; i < 200; i += 1) {
+    m.open(`https://phish.example/${i}`);
+    m.open('mailto:a@b.c?attach=x'); m.open('file:///etc/passwd'); m.open('tel:+1;ext="x');   // không qua kiểm: không tính vào trần
+    m.navigating(`tel:+8490000${String(i).padStart(4, '0')}`);
+  }
+  assert.strictEqual(m.externals.length, 8, 'đúng 8 lần, phần còn lại bị bỏ im lặng');
+  assert.strictEqual(m.externals[0], 'https://phish.example/0');
+  // cửa sổ mới / app mở lại có trần riêng (mỗi lần mở app tính lại)
+  const again = bootMain(); again.finish(SPLASH); again.navigate(SITE_URL);
+  assert.strictEqual(again.open('https://example.com/ok').action, 'deny');
+  assert.deepStrictEqual(again.externals, ['https://example.com/ok']);
 });
 
 test('cửa sổ con (link target=_blank tới softe.ai) và cửa sổ con của nó giữ cùng luật: ra ngoài thì mở bằng ứng dụng của máy, softe.ai ở lại', () => {

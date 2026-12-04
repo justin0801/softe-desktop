@@ -7,6 +7,8 @@ const crypto = require('node:crypto');
 const { allowedHost } = require('../config');
 const { LIMITS } = require('./limits');
 
+const MAX_ISSUED = 256;
+
 function createGate({ site, now = Date.now, token = () => crypto.randomBytes(24).toString('hex'), limits = LIMITS } = {}) {
   const issued = new Map(); // khung -> { token, origin }
   const recent = [];
@@ -23,7 +25,9 @@ function createGate({ site, now = Date.now, token = () => crypto.randomBytes(24)
     hello(frame) {
       if (!siteFrame(frame)) return null;
       const t = token();
+      issued.delete(frame.key);   // khung được cấp lại mã: xếp về cuối (mới nhất)
       issued.set(frame.key, { token: t, origin: originOf(frame.url) });
+      while (issued.size > MAX_ISSUED) issued.delete(issued.keys().next().value);   // bỏ khung cũ nhất: bảng không phình mãi qua nhiều lần tải trang
       return t;
     },
     // Trước mỗi việc. Trả { ok: true, release } hoặc { ok: false, reason }.

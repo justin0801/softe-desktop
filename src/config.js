@@ -8,11 +8,11 @@ function resolve(packaged, env = process.env) {
   return { site: env.SOFTE_URL || PROD_SITE, api: env.SOFTE_API || PROD_API };
 }
 
-// Chỉ những trang này được mở TRONG cửa sổ app. Mọi địa chỉ khác mở bằng trình duyệt của máy.
+// Chỉ những trang này được mở TRONG cửa sổ app (cùng giao thức, tên máy VÀ cổng: softe.ai:444 không phải trang của app). Mọi địa chỉ khác mở bằng trình duyệt của máy.
 function allowedHost(url, site) {
   let u, base;
   try { u = new URL(url); base = new URL(site); } catch { return false; }
-  if (u.protocol !== base.protocol || u.username || u.password) return false;
+  if (u.protocol !== base.protocol || u.username || u.password || u.port !== base.port) return false;
   const root = base.hostname.replace(/^www\./, '');
   return u.hostname === root || u.hostname === `www.${root}`;
 }
@@ -21,11 +21,14 @@ function allowedHost(url, site) {
 // ứng dụng cài sẵn trên máy...) không bao giờ được mở từ một trang web. mailto chỉ nhận người nhận và bốn tham số thường dùng: không đính kèm tệp.
 const EXTERNAL_PROTOCOLS = Object.freeze(['http:', 'https:', 'mailto:', 'tel:']);
 const MAILTO_PARAMS = Object.freeze(['subject', 'body', 'cc', 'bcc']);
+// Số điện thoại (tel:): chỉ chữ số, + ( ) . ; = , # * % _ - và chữ (tham số ext=, phone-context=): không dấu nháy, gạch chéo, dấu cách... Chuỗi này đi nguyên văn tới ứng dụng gọi điện của máy.
+const TEL_URL = /^tel:[0-9A-Za-z+().;=,#*%_-]{1,64}$/i;
 function externalOk(url) {
   if (typeof url !== 'string' || url.length === 0 || url.length > 2048 || /[\u0000-\u0020\u007f]/.test(url)) return false;
   let u;
   try { u = new URL(url); } catch { return false; }
   if (!EXTERNAL_PROTOCOLS.includes(u.protocol)) return false;
+  if (u.protocol === 'tel:' && !TEL_URL.test(url)) return false;
   if (u.protocol === 'mailto:') {
     if (u.username || u.password || u.hash) return false;
     for (const key of u.searchParams.keys()) if (!MAILTO_PARAMS.includes(key.toLowerCase())) return false;
@@ -35,6 +38,13 @@ function externalOk(url) {
     if (/[:\\<>"\u0000-\u001f\u007f]/.test(to)) return false;
   }
   return true;
+}
+
+// Địa chỉ đã kiểm VÀ đã chuẩn hóa (đúng bản mà trình duyệt đọc ra: tên máy viết thường, ký tự lạ mã hóa %, dấu nháy trong tham số mailto thành %22), hoặc null.
+// Mở ĐÚNG bản này, không phải chuỗi gốc: cái đã kiểm là cái được mở.
+function externalHref(url) {
+  if (!externalOk(url)) return null;
+  try { return new URL(url).href; } catch { return null; }
 }
 
 // Quyền web được cấp, chỉ cho softe.ai: micro (nói chuyện, thu giọng), HÌNH CHỈ Ở TRANG XÁC MINH DANH TÍNH (chụp giấy tờ và khuôn mặt), sao chép (nút "Sao chép" của web),
@@ -82,4 +92,4 @@ function allowedPermission(permission, url, site, details) {
   return permission === 'media' ? allowedMedia(details, site) : true;
 }
 
-module.exports = { resolve, allowedHost, allowedPermission, allowedMedia, onEkycPage, EKYC_PAGES, externalOk, PROD_SITE, PROD_API };
+module.exports = { resolve, allowedHost, allowedPermission, allowedMedia, onEkycPage, EKYC_PAGES, externalOk, externalHref, PROD_SITE, PROD_API };

@@ -11,13 +11,29 @@ const START_TIMEOUT_MS = 30_000;
 const STALL_TIMEOUT_MS = 60_000;
 const TOTAL_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 
-// Chỉ tải từ máy của softe.ai hoặc trang Releases của GitHub (máy chủ có bị sửa cũng không đẩy được link tới nơi lạ). Link GitHub chuyển tiếp tới
-// kho tệp *.githubusercontent.com: chỉ được ở bước tải (kiểm lại địa chỉ cuối), không phải link máy chủ đưa.
-function hostOk(host) {
-  return host === 'softe.ai' || host.endsWith('.softe.ai') || host === 'github.com';
+// Nơi file cập nhật được tải. Máy chủ (api.softe.ai) đưa cả link LẪN mã SHA-256, nên mã chỉ chứng minh file không bị hỏng trên đường tải, không chứng minh file là thật:
+// nếu app tin mọi link github.com (hay mọi tên con của softe.ai, đại lý có thể giữ một tên con) thì ai chiếm được máy chủ chỉ cần một repo của riêng họ.
+// Nên chỉ nhận: (1) trang Releases của ĐÚNG repo này, đúng thẻ phiên bản máy chủ báo (không thể chỉ vào bản cũ có lỗ hổng rồi gọi là bản mới);
+// (2) vài máy của chính softe.ai (liệt kê từng tên, không dùng dấu * cho mọi tên con). Đổi chủ / đổi tên repo, hay thêm nơi chứa file: thêm vào danh sách,
+// phát hành MỘT bản từ nơi cũ trước (app đã cài chỉ theo được danh sách của chính nó).
+const RELEASE_REPOS = Object.freeze(['justin0801/softe-desktop']);   // chủ/tên repo, viết thường
+const FIRST_PARTY_HOSTS = Object.freeze(['softe.ai', 'www.softe.ai', 'api.softe.ai']);
+const RELEASE_PATH = /^\/([^/]+)\/([^/]+)\/releases\/download\/v(\d{1,4})\.(\d{1,4})\.(\d{1,4})\/[^/]+$/i;
+
+// `u`: địa chỉ đã đọc (URL); `want`: [x, y, z] của phiên bản máy chủ báo.
+function linkOk(u, want) {
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  if (FIRST_PARTY_HOSTS.includes(host)) return true;
+  if (host !== 'github.com' || u.search || u.hash) return false;
+  const m = RELEASE_PATH.exec(u.pathname);
+  return !!m && RELEASE_REPOS.includes(`${m[1]}/${m[2]}`.toLowerCase()) && want.every((n, i) => Number(m[3 + i]) === n);
 }
-function finalHostOk(host) {
-  return hostOk(host) || host === 'githubusercontent.com' || host.endsWith('.githubusercontent.com');
+// Địa chỉ CUỐI sau chuyển hướng: link GitHub chuyển tiếp tới kho tệp *.githubusercontent.com (do GitHub chọn, không phải máy chủ của ta): chỉ ở bước tải; luôn https.
+function finalOk(u) {
+  if (u.protocol !== 'https:' || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  return FIRST_PARTY_HOSTS.includes(host) || host === 'github.com' || host === 'githubusercontent.com' || host.endsWith('.githubusercontent.com');
 }
 
 function platformKey(p = process.platform) {
@@ -42,13 +58,14 @@ function compareVersions(a, b) {
   return 0;
 }
 
-// Chỉ nhận câu trả lời đúng dạng; link tải phải là https và không có user:pass. Số phiên bản phải là x.y.z (nó nằm trong tên file tải về).
+// Chỉ nhận câu trả lời đúng dạng; link tải phải đúng nơi cho phép (linkOk: https, không user:pass, không cổng lạ). Số phiên bản phải là x.y.z (nó nằm trong tên file tải về).
 function parseAnswer(a) {
   if (!a || typeof a !== 'object' || a.update !== true) return null;
-  if (!versionParts(a.version)) return null;
+  const want = versionParts(a.version);
+  if (!want) return null;
   let u;
   try { u = new URL(a.url); } catch { return null; }
-  if (u.protocol !== 'https:' || u.username || u.password || !hostOk(u.hostname.toLowerCase())) return null;
+  if (!linkOk(u, want)) return null;
   const sha = typeof a.sha256 === 'string' ? a.sha256.toLowerCase() : null;
   if (!sha || !/^[0-9a-f]{64}$/.test(sha)) return null; // không có mã kiểm tra thì không cài
   return { version: String(a.version), notes: String(a.notes || ''), url: a.url, sha256: sha,
@@ -100,9 +117,9 @@ async function download(info, dest, fetchFn = fetch, onProgress = null, timeouts
     if (!r.ok || !r.body) throw new Error('download_failed');
     // Link GitHub chuyển tiếp tới kho tệp của GitHub: địa chỉ cuối vẫn phải là nơi được phép (nếu cách tải cho biết).
     if (typeof r.url === 'string' && r.url) {
-      let h = null;
-      try { h = new URL(r.url).hostname.toLowerCase(); } catch { h = null; }
-      if (!h || !finalHostOk(h)) throw new Error('bad_host');
+      let f = null;
+      try { f = new URL(r.url); } catch { f = null; }
+      if (!f || !finalOk(f)) throw new Error('bad_host');
     }
     const len = Number(r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : NaN);
     const expect = info.size || (Number.isFinite(len) && len > 0 ? len : null);
@@ -134,4 +151,4 @@ async function download(info, dest, fetchFn = fetch, onProgress = null, timeouts
   return dest;
 }
 
-module.exports = { CHECK_TIMEOUT_MS, START_TIMEOUT_MS, STALL_TIMEOUT_MS, platformKey, updateUrl, parseAnswer, compareVersions, check, download, sha256File };
+module.exports = { CHECK_TIMEOUT_MS, START_TIMEOUT_MS, STALL_TIMEOUT_MS, RELEASE_REPOS, FIRST_PARTY_HOSTS, platformKey, updateUrl, parseAnswer, compareVersions, check, download, sha256File };

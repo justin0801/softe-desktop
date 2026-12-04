@@ -56,11 +56,12 @@ function install({ electron, cfg, version, risky = false, fs = fsReal, dir = __d
       if (deviceNow({ powerMonitor }) !== 'ok') return { ok: false, reason: 'weak' };
       if (!payload || typeof payload !== 'object' || payload.kind !== 'pdf' || typeof payload.name !== 'string' || payload.name.length > 255) return { ok: false, reason: 'unsupported' };
       const b = payload.bytes;
-      const bytes = b instanceof ArrayBuffer ? new Uint8Array(b.slice(0)) : ArrayBuffer.isView(b) ? new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) : null;
-      if (!bytes) return { ok: false, reason: 'unsupported' };
-      const admitted = gate.admit(frameOf(ev), token, { size: bytes.length });
+      // Kích thước và quyền gọi được kiểm TRƯỚC khi sao chép vùng nhớ (không sao chép 1 GB của một khung không được phép).
+      const size = b instanceof ArrayBuffer || ArrayBuffer.isView(b) ? b.byteLength : NaN;
+      const admitted = gate.admit(frameOf(ev), token, { size });
       if (!admitted.ok) return { ok: false, reason: admitted.reason };
       try {
+        const bytes = b instanceof ArrayBuffer ? new Uint8Array(b.slice(0)) : new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
         return normalize(await worker.run(bytes, { budgetMs: LIMITS.jobMs }), version);
       } finally { admitted.release(); }
     } catch { return { ok: false, reason: 'failed' }; }

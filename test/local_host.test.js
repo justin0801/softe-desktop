@@ -12,6 +12,7 @@ const { normalize } = require('../src/local/result');
 const settings = require('../src/local/settings');
 const { createWorkerHost, registerScheme } = require('../src/local/worker-host');
 const { install, frameOf } = require('../src/local');
+const { createGate } = require('../src/local/gate');
 const hardening = require('../src/hardening');
 const posture = require('../src/posture');
 const { LIMITS } = require('../src/local/limits');
@@ -77,7 +78,7 @@ test('công tắc: mặc định tắt, tệp hỏng là tắt, ghi rồi đọc
 
 // ---- Electron giả cho cửa sổ ẩn ----
 function fakeElectron({ onLoad } = {}) {
-  const rec = { windows: [], sessions: [], sent: [], removed: [] };
+  const rec = { windows: [], sessions: [], sent: [], removed: [], webrtc: [], cleared: 0 };
   const ipc = new EventEmitter();
   ipc.handle = () => {};
   class WC extends EventEmitter {
@@ -85,6 +86,7 @@ function fakeElectron({ onLoad } = {}) {
     setWindowOpenHandler(fn) { this.open = fn; }
     send(ch, payload) { rec.sent.push({ ch, payload }); }
     getOSProcessId() { return 4242; }
+    setWebRTCIPHandlingPolicy(p) { rec.webrtc.push(p); }
   }
   class Win {
     constructor(opts) { this.options = opts; this.webContents = new WC(); this.destroyed = false; rec.windows.push(this); }
@@ -99,6 +101,7 @@ function fakeElectron({ onLoad } = {}) {
     s.setPermissionRequestHandler = (fn) => s.perms.push(['request', fn]);
     s.setPermissionCheckHandler = (fn) => s.perms.push(['check', fn]);
     s.setDevicePermissionHandler = (fn) => { s.devices = fn; };
+    s.clearStorageData = () => { rec.cleared += 1; return Promise.resolve(); };
     return s;
   };
   const electron = {
@@ -121,7 +124,8 @@ test('cửa sổ ẩn: nhốt hoàn toàn (hộp cát, không Node, không mạn
   assert.deepEqual([o.sandbox, o.contextIsolation, o.nodeIntegration, o.nodeIntegrationInWorker, o.nodeIntegrationInSubFrames, o.webSecurity, o.allowRunningInsecureContent, o.webviewTag, o.devTools],
     [true, true, false, false, false, true, false, false, false]);
   assert.match(o.preload, /worker-preload\.js$/);
-  assert.equal(rec.sessions[0].name, 'softe-local-abc123'); assert.ok(!rec.sessions[0].name.startsWith('persist:'), 'vùng lưu chỉ trong bộ nhớ');
+  assert.equal(rec.sessions[0].name, 'softe-local-worker'); assert.ok(!rec.sessions[0].name.startsWith('persist:'), 'vùng lưu chỉ trong bộ nhớ');
+  assert.deepEqual(rec.webrtc, ['disable_non_proxied_udp'], 'WebRTC (UDP) cũng bị chặn: webRequest không phủ đường này');
   assert.equal(o.session, rec.sessions[0]);
   const s = rec.sessions[0];
   // mạng: chỉ địa chỉ riêng được đi qua
@@ -394,4 +398,78 @@ test('main.js: đăng ký địa chỉ riêng, dựng ô cửa, menu Trợ giúp
   const risky = bootMain({ argv: ['/opt/Softe/softe', '--remote-debugging-port=9222'] });
   risky.menu.find((x) => x.label === 'Trợ giúp').submenu.find((i) => i.type === 'checkbox').click();
   assert.equal((await risky.handlers['softe-local:capabilities'](frame())).extract, 'off', 'cờ gỡ lỗi từ xa: không xử lý gì trên máy dù đã bật');
+});
+
+test('cửa sổ ẩn: mọi việc dùng CHUNG một vùng lưu trong bộ nhớ (không rò một vùng mỗi PDF), khóa một lần, xóa dữ liệu sau mỗi việc; mỗi việc vẫn một cửa sổ mới bị hủy', async () => {
+  const { electron, rec, ipc } = fakeElectron({ onLoad: (w) => setImmediate(() => { ipc.emit('softe-local:ready', { sender: w.webContents }); }) });
+  let n = 0;
+  const host = createWorkerHost({ electron, dir: DIR, ...fakeTimers(), random: () => `job${n++}` });
+  for (let i = 0; i < 4; i += 1) {
+    const p = host.run(new Uint8Array([1, 2, 3]), { budgetMs: 5000 });
+    await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+    const w = rec.windows[i];
+    ipc.emit('softe-local:done', { sender: w.webContents }, `job${i}`, { ok: true, text: 'x', pages: 1 });
+    await p;
+    assert.equal(w.destroyed, true, `cửa sổ của việc ${i} bị hủy`);
+  }
+  assert.equal(rec.sessions.length, 1, 'một vùng lưu cho cả bốn việc');
+  assert.deepEqual(Object.keys(rec.sessions[0].handled), ['softe-local'], 'địa chỉ riêng khóa một lần');
+  assert.equal(rec.windows.length, 4);
+  assert.ok(rec.windows.every((w) => w.options.webPreferences.session === rec.sessions[0]));
+  assert.equal(rec.cleared, 4, 'dữ liệu lưu của vùng được xóa sau mỗi việc');
+  assert.equal(rec.webrtc.length, 4);
+});
+
+test('ô cửa: kích thước và quyền gọi được kiểm TRƯỚC khi sao chép vùng nhớ (khung không được phép không bắt app sao chép cả tệp lớn)', async () => {
+  const t = bridge();
+  try {
+    const tok = await t.handlers['softe-local:hello'](frame());
+    const sliced = [];
+    class Spy extends ArrayBuffer { slice(...a) { sliced.push(a); return super.slice(...a); } }
+    const big = new Spy(LIMITS.maxBytes + 1);
+    assert.equal((await t.handlers['softe-local:extract'](frame(), tok, { bytes: big, name: 'a.pdf', kind: 'pdf' })).reason, 'too_large');
+    assert.equal((await t.handlers['softe-local:extract'](frame({ parent: {} }), tok, { bytes: new Spy(1024), name: 'a.pdf', kind: 'pdf' })).reason, 'off');
+    assert.equal((await t.handlers['softe-local:extract'](frame(), 'sai', { bytes: new Spy(1024), name: 'a.pdf', kind: 'pdf' })).reason, 'off');
+    assert.equal((await t.handlers['softe-local:extract'](frame(), tok, { bytes: new Uint8Array(new Spy(LIMITS.maxBytes + 5)), name: 'a.pdf', kind: 'pdf' })).reason, 'too_large', 'cả kiểu mảng byte');
+    assert.deepEqual(sliced, [], 'không lần nào sao chép trước khi được nhận');
+    assert.equal(t.runs.length, 0);
+    const ok = await t.handlers['softe-local:extract'](frame(), tok, { bytes: new Spy(64), name: 'a.pdf', kind: 'pdf' });
+    assert.equal(ok.ok, true);
+    assert.equal(sliced.length, 1, 'được nhận rồi mới sao chép, đúng một lần');
+  } finally { t.restore(); }
+});
+
+test('cổng: bảng mã không phình mãi qua nhiều lần tải trang (giữ 256 khung mới nhất); cấp lại mã cho cùng khung vẫn dùng được', () => {
+  let n = 0;
+  const gate = createGate({ site: SITE_URL, token: () => `t${n++}` });
+  const fr = (i) => ({ key: `${i}:1`, url: `${SITE_URL}/chat`, isTop: true });
+  const first = gate.hello(fr(0));
+  for (let i = 1; i <= 300; i += 1) gate.hello(fr(i));
+  assert.equal(gate.admit(fr(0), first, { size: 10 }).ok, false, 'khung cũ nhất đã bị bỏ: mã hết hiệu lực (trang tải lại thì xin mã mới)');
+  const last = gate.hello(fr(300));
+  const a = gate.admit(fr(300), last, { size: 10 });
+  assert.equal(a.ok, true); a.release();
+  assert.equal(gate.admit(fr(100), 't100', { size: 10 }).ok, true, 'khung còn trong 256 mới nhất vẫn dùng được');
+});
+
+test('preload: tệp quá lớn hay không phải byte không bao giờ đi qua IPC; MAX_BYTES bằng LIMITS.maxBytes', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload.js'), 'utf8');
+  assert.equal(Number(/const MAX_BYTES = ([\d* ]+);/.exec(src)[1].split('*').reduce((a, x) => a * Number(x), 1)), LIMITS.maxBytes, 'hai số giữ bằng nhau');
+  const invoked = []; const exposed = {};
+  const electron = { contextBridge: { exposeInMainWorld: (k, v) => { exposed[k] = v; } }, ipcRenderer: { invoke: async (ch, ...a) => { invoked.push([ch, ...a]); return ch === 'softe-local:hello' ? 'tok' : { ok: true }; } } };
+  vm.runInThisContext(`(function (require, location) {${src}\n})`)((id) => { assert.equal(id, 'electron'); return electron; }, { protocol: 'https:' });
+  const api = exposed.softeLocal;
+  assert.ok(Object.isFrozen(api));
+  assert.deepEqual(await api.extract(new ArrayBuffer(LIMITS.maxBytes + 1), { kind: 'pdf', name: 'a.pdf' }), { ok: false, reason: 'too_large' });
+  assert.deepEqual(await api.extract(new Uint8Array(LIMITS.maxBytes + 1), { kind: 'pdf', name: 'a.pdf' }), { ok: false, reason: 'too_large' });
+  for (const bad of ['chuỗi', null, undefined, 5, {}, [], new ArrayBuffer(0), new Uint8Array(0)]) assert.deepEqual(await api.extract(bad, { kind: 'pdf' }), { ok: false, reason: 'unsupported' }, String(bad));
+  assert.deepEqual(invoked, [], 'không lời gọi IPC nào (kể cả hello)');
+  const ok = await api.extract(new Uint8Array([37, 80, 68, 70]), { kind: 'pdf', name: 'a.pdf' });
+  assert.deepEqual(ok, { ok: true });
+  assert.deepEqual(invoked.map((x) => x[0]), ['softe-local:hello', 'softe-local:extract']);
+  assert.equal(invoked[1][1], 'tok');
+  // trang riêng của app (file://) không có gì
+  const none = {};
+  vm.runInThisContext(`(function (require, location) {${src}\n})`)(() => ({ contextBridge: { exposeInMainWorld: (k, v) => { none[k] = v; } }, ipcRenderer: {} }), { protocol: 'file:' });
+  assert.deepEqual(none, {});
 });

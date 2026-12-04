@@ -10,7 +10,9 @@ const { normalize } = require('../../src/local/result');
 registerScheme(protocol);
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
-  const host = createWorkerHost({ electron: { BrowserWindow, session, ipcMain, app }, dir: path.join(__dirname, '..', '..', 'src', 'local'),
+  // SMOKE_LOCAL_DIR: chạy cùng bài thử với thư mục src/local NẰM TRONG app.asar của bản đã đóng gói (npx electron-builder --linux dir): đọc tệp và preload từ asar.
+  const dir = process.env.SMOKE_LOCAL_DIR || path.join(__dirname, '..', '..', 'src', 'local');
+  const host = createWorkerHost({ electron: { BrowserWindow, session, ipcMain, app }, dir,
     onConsole: process.env.SMOKE_DEBUG ? (l, m) => console.log('  [trang]', l, m) : null });
   const long = 'Hop dong thue nha so mot hai ba bon nam sau bay tam chin. Ben A giao nha cho ben B vao ngay ky hop dong, tien thue tra moi thang mot lan.';
   const out = [];

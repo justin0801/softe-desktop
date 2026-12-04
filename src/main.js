@@ -3,7 +3,7 @@ const { app, BrowserWindow, shell, dialog, Menu, session, nativeTheme, clipboard
 const electron = require('electron'); // cả bộ, đưa cho phần xử lý tệp trên máy (src/local)
 const path = require('node:path');
 const os = require('node:os');
-const { resolve, allowedHost, allowedPermission, externalOk } = require('./config');
+const { resolve, allowedHost, allowedPermission, externalHref } = require('./config');
 const updater = require('./updater');
 const pages = require('./shell'); // màn chờ + trang mất mạng (có Mochi): phần thuần ở shell.js
 const links = require('./deeplink'); // đường dẫn softe:// và menu "Đi tới": phần thuần ở deeplink.js
@@ -17,6 +17,7 @@ const windowstate = require('./windowstate'); // nhớ cỡ và vị trí cửa 
 const downloads = require('./downloads'); // tải tệp về thư mục Tải xuống: tên an toàn, không ghi đè, báo khi xong
 const brand = require('./brand'); // màu và tên công ty của nhận diện
 const posture = require('./posture'); // kiểm tư thế an ninh lúc khởi động: chỉ cảnh báo, không bao giờ chặn app mở
+const throttle = require('./throttle'); // giới hạn nhịp mở link ra ngoài (phần thuần ở throttle.js)
 
 const cfg = resolve(app.isPackaged);
 // Xử lý tệp trên máy (src/local): địa chỉ riêng cho cửa sổ ẩn phải đăng ký TRƯỚC khi app sẵn sàng. Hỏng thì tính năng tự tắt, app vẫn mở bình thường.
@@ -119,8 +120,11 @@ function callPerson(w) {
   w.flashFrame(true);
 }
 
-// Link ra ngoài: ứng dụng của máy (trình duyệt, thư, điện thoại). Chỉ http(s), mailto và tel, đã kiểm (config.externalOk): không kiểu nào khác.
-function external(url) { if (externalOk(url)) shell.openExternal(url); }
+// Link ra ngoài: ứng dụng của máy (trình duyệt, thư, điện thoại). Chỉ http(s), mailto và tel, đã kiểm (config.externalHref): không kiểu nào khác; mở đúng bản đã kiểm và chuẩn hóa.
+// Trang có thể gọi window.open / đổi địa chỉ KHÔNG cần người dùng bấm (Electron không cho biết có thao tác của người dùng hay không), nên có trần nhịp: một vòng lặp
+// trong trang (hay khung con của bên thứ ba) không biến app thành máy mở trình duyệt, trình thư, ứng dụng gọi điện liên tục. Người dùng bấm tay không bao giờ chạm trần này.
+const externalLimit = throttle.limiter({ max: 8, perMs: 10_000 });
+function external(url) { const href = externalHref(url); if (href && externalLimit()) shell.openExternal(href); }
 
 // Trang có cảnh báo "chưa lưu" (beforeunload: trình dựng phim, trang kết quả, trang xây website đại lý): Electron không tự hiện gì và âm thầm chặn việc
 // đóng cửa sổ, tải lại, chuyển trang. Hỏi người dùng như trình duyệt: "Rời đi" cho qua, "Ở lại" giữ trang.
@@ -190,6 +194,7 @@ function onDownload(e, item) {
   let file = null;
   try {
     file = downloads.uniquePath(app.getPath('downloads'), downloads.safeName(item.getFilename()), fs.existsSync);
+    if (!file) return; // không tìm được tên chưa có tệp: để Electron hỏi người dùng chọn chỗ lưu (không bao giờ ghi đè)
     item.setSavePath(file);
   } catch { return; }
   item.on('updated', (ev, state) => {

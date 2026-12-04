@@ -20,7 +20,7 @@ test('cầu chì chưa thử trên máy thật vẫn KHÔNG bị bật (README g
 test('electron-builder gọi afterPack của app; tệp có thật và dùng đúng cấu hình', () => {
   assert.equal(pkg.build.afterPack, 'scripts/after-pack.js');
   const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'after-pack.js'), 'utf8');
-  assert.match(src, /flipFuses\(exe, config\)/); assert.match(src, /require\('\.\/fuses'\)/);
+  assert.match(src, /flipFuses\(exeFor\(context\), configFor\(context\.electronPlatformName, context\.appOutDir\)\)/); assert.match(src, /require\('\.\/fuses'\)/);
   assert.equal(typeof require('../scripts/after-pack').default, 'function');
 });
 
@@ -41,4 +41,13 @@ test('@electron/fuses chỉ là phần dựng (devDependency), không vào app',
   assert.ok(!pkg.dependencies || !pkg.dependencies['@electron/fuses']);
   assert.ok(pkg.build.files.every((f) => !f.includes('scripts')), 'scripts không đóng gói vào app');
   assert.ok(pkg.build.files.includes('src/**/*'), 'thư viện đọc PDF nằm trong src/ nên được đóng gói');
+});
+
+test('afterPack tìm đúng chương trình Electron của từng nền: Mac .app, Windows .exe, Linux (chỉ để kiểm thử ở máy dựng) theo tên chương trình electron-builder đặt', () => {
+  const { exeFor } = require('../scripts/after-pack');
+  const packager = { appInfo: { productFilename: 'Softe' }, executableName: 'softe-desktop' };
+  assert.equal(exeFor({ electronPlatformName: 'darwin', appOutDir: '/o/dist/mac-universal', packager }), path.join('/o/dist/mac-universal', 'Softe.app'));
+  assert.equal(exeFor({ electronPlatformName: 'win32', appOutDir: path.join('/o', 'win-unpacked'), packager }), path.join('/o', 'win-unpacked', 'Softe.exe'));
+  assert.equal(exeFor({ electronPlatformName: 'linux', appOutDir: '/o/dist/linux-unpacked', packager }), path.join('/o/dist/linux-unpacked', 'softe-desktop'));
+  assert.equal(exeFor({ electronPlatformName: 'linux', appOutDir: '/o/x', packager: { appInfo: { productFilename: 'Softe' } } }), path.join('/o/x', 'softe'), 'không có tên do electron-builder đặt thì tên chương trình viết thường');
 });

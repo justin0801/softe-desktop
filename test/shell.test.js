@@ -686,7 +686,7 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(createBody, /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(allowedHost\(url, cfg\.site\)\) return \{ action: 'allow' \};\s*external\(url\);\s*return \{ action: 'deny' \};\s*\}\)/);
   assert.match(createBody, /on\('will-navigate', \(e, url\) => \{\s*if \(!allowedHost\(url, cfg\.site\)\) \{ e\.preventDefault\(\); external\(url\); \}\s*\}\)/);
   // Link ra ngoài: MỘT hàm cho cả cửa sổ chính và cửa sổ con, chỉ http(s), mailto, tel đã kiểm (config.externalOk); shell.openExternal không gọi ở chỗ nào khác
-  assert.match(main, /function external\(url\) \{ if \(externalOk\(url\)\) shell\.openExternal\(url\); \}/);
+  assert.match(main, /const externalLimit = throttle\.limiter\(\{ max: 8, perMs: 10_000 \}\);\s*function external\(url\) \{ const href = externalHref\(url\); if \(href && externalLimit\(\)\) shell\.openExternal\(href\); \}/);
   assert.strictEqual(count(/shell\.openExternal\(/g), 1, 'shell.openExternal chỉ trong external()');
   // cửa sổ con (link target=_blank tới softe.ai) và cửa sổ con của nó: cùng luật như cửa sổ chính
   const guardBody = /function guard\(contents\) \{[\s\S]*?\n\}\n/.exec(main)[0];
