@@ -2,7 +2,7 @@
 // Menu chuột phải (src/context.js): phần thuần, không cần Electron.
 const test = require('node:test');
 const assert = require('node:assert');
-const { contextTemplate, mailAddress } = require('../src/context');
+const { contextTemplate, mailAddress, MAX_SUGGESTIONS } = require('../src/context');
 const { TEXTS } = require('../src/texts');
 
 const kinds = (items) => items.map((i) => i.role || i.type || i.label);
@@ -50,3 +50,51 @@ test('link kiểu lạ không có mục nào; link cộng chữ đã chọn: nh�
 test('tham số lạ không làm hỏng: không phải đối tượng, kiểu sai', () => {
   for (const p of [undefined, null, 5, 'x', [], { linkURL: 5, selectionText: 5, isEditable: 'yes' }]) assert.deepStrictEqual(make(p).items, [], JSON.stringify(p));
 });
+
+// Chính tả (như trình duyệt): từ gạch đỏ trong ô nhập có gợi ý và "Thêm vào từ điển", đứng đầu menu.
+const spell = (params, t = TEXTS.vi) => {
+  const log = [];
+  const items = contextTemplate(params, t, { open: (u) => log.push(['open', u]), copy: (x) => log.push(['copy', x]), replace: (x) => log.push(['replace', x]), learn: (x) => log.push(['learn', x]) });
+  return { items, log };
+};
+const EDIT = ['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'selectAll'];
+
+test('từ gạch đỏ trong ô nhập: gợi ý (tối đa 5), rồi Thêm vào từ điển, rồi các mục sửa; bấm gợi ý thì thay từ, bấm Thêm thì nhớ từ', () => {
+  const r = spell({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['chào', 'chạo', 'cháo', 'chảo', 'chão', 'chạo2', 'thứ bảy'] });
+  assert.strictEqual(MAX_SUGGESTIONS, 5);
+  assert.deepStrictEqual(kinds(r.items), ['chào', 'chạo', 'cháo', 'chảo', 'chão', 'separator', 'Thêm vào từ điển', 'separator', ...EDIT]);
+  r.items[1].click(); r.items[6].click();
+  assert.deepStrictEqual(r.log, [['replace', 'chạo'], ['learn', 'chao']]);
+  assert.deepStrictEqual(kinds(spell({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['chào'] }, TEXTS.en).items), ['chào', 'separator', 'Add to dictionary', 'separator', ...EDIT]);
+});
+
+test('từ gạch đỏ không có gợi ý: một dòng mờ "Không có gợi ý" (không bấm được), vẫn có Thêm vào từ điển', () => {
+  for (const sug of [undefined, [], ['', '   ', 5, null, {}]]) {
+    const r = spell({ isEditable: true, misspelledWord: 'zzzq', dictionarySuggestions: sug });
+    assert.deepStrictEqual(kinds(r.items).slice(0, 4), ['Không có gợi ý', 'separator', 'Thêm vào từ điển', 'separator'], JSON.stringify(sug));
+    assert.strictEqual(r.items[0].enabled, false);
+    assert.strictEqual(r.items[0].click, undefined, 'dòng mờ không có hành động');
+  }
+  assert.strictEqual(kinds(spell({ isEditable: true, misspelledWord: 'zzzq' }, TEXTS.en).items)[0], 'No suggestions');
+});
+
+test('chính tả chỉ trong ô nhập và chỉ khi có đủ hai hành động; từ hay gợi ý có ký tự điều khiển / vô hình / quá dài bị bỏ', () => {
+  const sug = ['chào'];
+  assert.deepStrictEqual(kinds(spell({ isEditable: false, misspelledWord: 'chao', dictionarySuggestions: sug }).items), [], 'ngoài ô nhập: không có mục chính tả (cũng không có menu nếu không chọn gì)');
+  assert.deepStrictEqual(kinds(spell({ isEditable: false, misspelledWord: 'chao', selectionText: 'x', dictionarySuggestions: sug }).items), ['copy']);
+  for (const bad of [undefined, '', '   ', 'a\nb', 'a\u202eb', 'a\u200bb', 'a\u2028b', 'x'.repeat(101), 5, null, ['chao']]) {
+    assert.deepStrictEqual(kinds(spell({ isEditable: true, misspelledWord: bad, dictionarySuggestions: sug }).items), EDIT, `từ: ${JSON.stringify(bad)}`);
+  }
+  const mixed = spell({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['ok', 'a\u0007b', 'c\u202ed', 'e'.repeat(101), 'tốt'] });
+  assert.deepStrictEqual(kinds(mixed.items).slice(0, 3), ['ok', 'tốt', 'separator'], 'gợi ý xấu bị bỏ, gợi ý tốt giữ thứ tự');
+  // thiếu hành động (bản gọi cũ chỉ có open và copy): không có mục chính tả, không lỗi
+  const bare = contextTemplate({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: sug }, TEXTS.vi, { open() {}, copy() {} });
+  assert.deepStrictEqual(kinds(bare), EDIT);
+  assert.deepStrictEqual(kinds(contextTemplate({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: sug }, TEXTS.vi, undefined)), EDIT);
+});
+
+test('chính tả cùng link: mục chính tả đứng trước mục link', () => {
+  const r = spell({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['chào'], linkURL: 'https://example.com/' });
+  assert.deepStrictEqual(kinds(r.items), ['chào', 'separator', 'Thêm vào từ điển', 'separator', 'Mở liên kết trong trình duyệt', 'Sao chép địa chỉ liên kết', 'separator', ...EDIT]);
+});
+

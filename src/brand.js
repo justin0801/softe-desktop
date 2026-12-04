@@ -16,5 +16,8 @@ const MUTED = Object.freeze({ dark: '#A9BAB9', light: '#4A5D66' });
 const BUTTON = Object.freeze({ bg: '#5CF0FF', ink: '#06121A' });
 const ACCENT = Object.freeze({ dark: '#5CF0FF', light: '#0A56D6' });
 const COMPANY = 'CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM';
+// Mã định danh của app (bằng "build.appId" của package.json: test giữ). Windows dùng nó làm AppUserModelID: thông báo (tải xong) hiện đúng tên và biểu tượng Softe,
+// các cửa sổ gom vào một biểu tượng ở thanh tác vụ, danh sách nhảy gắn đúng với lối tắt do trình cài đặt tạo (trình cài đặt NSIS đặt cùng mã này cho lối tắt Start Menu).
+const APP_ID = 'ai.softe.desktop';
 
-module.exports = { COLORS, STEPS, DARK_BG, LIGHT_BG, INK, MUTED, BUTTON, ACCENT, COMPANY };
+module.exports = { COLORS, STEPS, DARK_BG, LIGHT_BG, INK, MUTED, BUTTON, ACCENT, COMPANY, APP_ID };

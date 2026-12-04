@@ -38,6 +38,8 @@ let uiLang = texts.languageOf('', app.getLocale(), cfg.site);
 const say = () => texts.textsFor(uiLang);
 
 app.userAgentFallback = `${app.userAgentFallback} softe-desktop/${app.getVersion()}`;
+// Windows: mã định danh của app phải đặt TRƯỚC khi có cửa sổ hay thông báo đầu tiên (không thì thông báo mang tên "electron.app.Softe" và không gắn với lối tắt đã cài).
+if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') app.setAppUserModelId(brand.APP_ID);
 
 const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();
@@ -150,7 +152,12 @@ function guard(contents) {
 // Menu chuột phải như trình duyệt: Sao chép / Dán trong ô nhập, mở và sao chép link. Chỉ dựng menu từ thông tin của lần bấm (context.js), không đọc trang.
 function rightClick(contents) {
   contents.on('context-menu', (e, params) => {
-    const items = context.contextTemplate(params, say(), { open: external, copy: (text) => clipboard.writeText(text) });
+    const items = context.contextTemplate(params, say(), {
+      open: external, copy: (text) => clipboard.writeText(text),
+      // Chính tả: thay từ gạch đỏ bằng gợi ý, hoặc thêm từ vào từ điển của người dùng (trên máy này). Trang đã đổi giữa chừng thì không có gì để thay.
+      replace: (text) => { try { contents.replaceMisspelling(text); } catch { /* bỏ qua */ } },
+      learn: (word) => { try { contents.session.addWordToSpellCheckerDictionary(word); } catch { /* bỏ qua */ } },
+    });
     if (items.length) Menu.buildFromTemplate(items).popup();
   });
 }

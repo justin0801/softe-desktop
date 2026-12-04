@@ -29,6 +29,25 @@ test('softe:// được đăng ký cho app: bản cài một kiểu, chạy từ
   assert.deepStrictEqual(second.timers, [], 'không hẹn kiểm tra cập nhật');
 });
 
+test('Windows: mã định danh của app (AppUserModelID) là appId của gói cài, đặt một lần TRƯỚC khi có cửa sổ, thông báo hay menu; Mac / Linux không đặt', () => {
+  const pkg = require('../package.json');
+  const { APP_ID } = require('../src/brand');
+  assert.strictEqual(APP_ID, pkg.build.appId, 'cùng mã với "build.appId": trình cài đặt NSIS gắn mã này vào lối tắt Start Menu, thông báo mới hiện đúng tên');
+  const win = bootMain({ platform: 'win32', argv: ['C:\\Softe\\Softe.exe'] });
+  const ids = win.events.filter((e) => Array.isArray(e) && e[0] === 'aumid');
+  assert.deepStrictEqual(ids, [['aumid', APP_ID]], 'đúng một lần');
+  const at = win.events.findIndex((e) => Array.isArray(e) && e[0] === 'aumid');
+  const first = (pred) => win.events.findIndex(pred);
+  assert.ok(at >= 0 && at < first((e) => e === 'menu'), 'trước khi dựng menu');
+  assert.ok(at < first((e) => Array.isArray(e) && e[0] === 'protocol'), 'trước khi đăng ký softe://');
+  assert.ok(at < first((e) => Array.isArray(e) && e[0] === 'tasks'), 'trước danh sách nhảy');
+  for (const platform of ['darwin', 'linux']) {
+    assert.deepStrictEqual(bootMain({ platform }).events.filter((e) => Array.isArray(e) && e[0] === 'aumid'), [], `${platform}: không có khái niệm này`);
+  }
+  // Electron cũ hay bản giả không có hàm này: app vẫn mở bình thường
+  assert.doesNotThrow(() => bootMain({ platform: 'win32', noAumid: true }));
+});
+
 test('lần mở đầu bằng đường dẫn (Windows): màn chờ trước, rồi mở đúng trang đó; mất mạng rồi thử lại vẫn mở trang đó; vào được rồi thì thôi', () => {
   const m = bootMain({ platform: 'win32', argv: ['C:\\Softe\\Softe.exe', GH_LINK] });
   assert.deepStrictEqual(m.files().map((f) => f.file), ['splash.html'], 'màn chờ hiện ngay như mọi lần');
@@ -293,6 +312,11 @@ test('menu chuột phải: ô nhập có Hoàn tác / Cắt / Sao chép / Dán /
   assert.deepStrictEqual(roles(m.popups.at(-1)), ['Soạn email', 'Sao chép địa chỉ email']);
   m.popups.at(-1)[1].click();
   assert.deepStrictEqual(m.events.filter((e) => e[0] === 'clipboard').at(-1), ['clipboard', 'support@softe.ai']);
+  // chính tả: từ gạch đỏ trong ô nhập có gợi ý; bấm gợi ý thay từ trong trang, bấm "Thêm vào từ điển" nhớ từ cho người dùng
+  m.rightClick({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['chào', 'cháo'] });
+  assert.deepStrictEqual(roles(m.popups.at(-1)).slice(0, 5), ['chào', 'cháo', 'separator', 'Thêm vào từ điển', 'separator']);
+  m.popups.at(-1)[1].click(); m.popups.at(-1)[3].click();
+  assert.deepStrictEqual(m.events.filter((e) => Array.isArray(e) && (e[0] === 'replace' || e[0] === 'learn')), [['replace', 'cháo'], ['learn', 'chao']]);
   const n = m.popups.length;
   for (const bad of ['javascript:alert(1)', 'blob:https://softe.ai/x', 'file:///etc/passwd', 'ms-msdt:/id x']) m.rightClick({ linkURL: bad });
   assert.strictEqual(m.popups.length, n, 'link kiểu lạ: không hiện gì');

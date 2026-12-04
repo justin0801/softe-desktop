@@ -694,8 +694,11 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(guardBody, /on\('will-navigate', \(e, url\) => \{\s*if \(!allowedHost\(url, cfg\.site\)\) \{ e\.preventDefault\(\); external\(url\); \}\s*\}\)/);
   assert.match(guardBody, /on\('did-create-window', \(child\) => guard\(child\.webContents\)\)/);
   assert.match(createBody, /on\('did-create-window', \(child\) => guard\(child\.webContents\)\)/);
-  // menu chuột phải: chỉ dựng từ thông tin của lần bấm (context.js)
-  assert.match(main, /context\.contextTemplate\(params, say\(\), \{ open: external, copy: \(text\) => clipboard\.writeText\(text\) \}\)/);
+  // menu chuột phải: chỉ dựng từ thông tin của lần bấm (context.js); (test bỏ chú thích của main.js trước khi so, nên mẫu dưới đây không có chú thích)
+  assert.match(main, /context\.contextTemplate\(params, say\(\), \{\s*open: external, copy: \(text\) => clipboard\.writeText\(text\),\s*replace: \(text\) => \{ try \{ contents\.replaceMisspelling\(text\); \} catch \{[^}]*\} \},\s*learn: \(word\) => \{ try \{ contents\.session\.addWordToSpellCheckerDictionary\(word\); \} catch \{[^}]*\} \},\s*\}\)/);
+  // Chính tả: hai hành động của menu chỉ thay từ gạch đỏ / nhớ từ cho người dùng, không chỗ nào khác trong main.js
+  assert.strictEqual(count(/replaceMisspelling\(/g), 1);
+  assert.strictEqual(count(/addWordToSpellCheckerDictionary\(/g), 1);
   assert.match(main, /d\.requestHeaders\['X-Softe-Client'\] = CLIENT/);
   assert.match(main, /const CLIENT = plat === 'mac' \? 'desktop-mac' : 'desktop-win'/);
   assert.match(main, /cb\(allowedPermission\(permission, details\.requestingUrl, cfg\.site, details\)\)/);

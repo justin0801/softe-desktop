@@ -24,6 +24,7 @@ const TEXTS = Object.freeze({
     updateBusy: 'Softe đang kiểm tra hoặc tải bản cập nhật. Bạn chờ một chút nhé.',
     leaveTitle: 'Rời trang này?', leaveDetail: 'Thay đổi chưa lưu có thể bị mất.', leavePage: 'Rời đi', stayPage: 'Ở lại',
     openLink: 'Mở liên kết trong trình duyệt', copyLink: 'Sao chép địa chỉ liên kết', openMail: 'Soạn email', copyMail: 'Sao chép địa chỉ email',
+    noSuggestions: 'Không có gợi ý', addToDictionary: 'Thêm vào từ điển',
     localFiles: 'Đọc tệp PDF ngay trên máy này (thử nghiệm)',
   }),
   en: Object.freeze({
@@ -41,6 +42,7 @@ const TEXTS = Object.freeze({
     updateBusy: 'Softe is already checking for or downloading an update. Please wait a moment.',
     leaveTitle: 'Leave this page?', leaveDetail: 'Changes you made may not be saved.', leavePage: 'Leave', stayPage: 'Stay',
     openLink: 'Open link in browser', copyLink: 'Copy link address', openMail: 'Write an email', copyMail: 'Copy email address',
+    noSuggestions: 'No suggestions', addToDictionary: 'Add to dictionary',
     localFiles: 'Read PDF files on this computer (beta)',
   }),
 });

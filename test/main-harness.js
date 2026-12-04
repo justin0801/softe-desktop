@@ -23,9 +23,9 @@ function copy(v) {
 
 // Tùy chọn: locale, loadFileFails (loadFile bị từ chối), platform ('darwin' / 'win32' / 'linux'; mặc định nền tảng thật), argv (dòng lệnh mở app),
 // defaultApp (chạy từ mã nguồn: electron .), primary (giữ được khóa một-bản-chạy), ready (false: app chưa sẵn sàng, gọi m.ready() sau),
-// focused (cửa sổ đang được xem).
+// focused (cửa sổ đang được xem), noAumid (Electron không có app.setAppUserModelId).
 function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.platform, argv = ['/opt/Softe/softe'], defaultApp = false,
-                    primary = true, ready = true, focused = true, leaveChoice = 1, netFetch = null, openPathResult = '', updateChoice = 0 } = {}) {
+                    primary = true, ready = true, focused = true, leaveChoice = 1, netFetch = null, openPathResult = '', updateChoice = 0, noAumid = false } = {}) {
   const calls = []; const timers = []; const timerFns = []; const netCalls = []; const infoBoxes = []; const errorBoxes = []; const progress = []; const opened = []; const windows = []; const events = [];
   const handlers = {}; const schemes = []; // ô cửa softeLocal: các lời gọi ipcMain.handle; địa chỉ riêng đã đăng ký
   const permissions = {}; // hai bộ nghe quyền của web mà main.js đăng ký (xin quyền: request, kiểm quyền: check)
@@ -33,7 +33,8 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
   const boxes = []; const externals = []; const popups = []; // địa chỉ mở bằng ứng dụng của máy; menu chuột phải đã bật lên
   let menu = null; let readyFn = null; let isReady = false;
   class FakeContents extends EventEmitter {
-    constructor() { super(); this.url = ''; this.openHandler = null; }
+    constructor() { super(); this.url = ''; this.openHandler = null; this.session = { addWordToSpellCheckerDictionary: (w) => { events.push(['learn', w]); return true; } }; }
+    replaceMisspelling(text) { events.push(['replace', text]); }
     getURL() { return this.url; }
     setWindowOpenHandler(fn) { this.openHandler = fn; }
   }
@@ -58,11 +59,13 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     isReady: () => isReady,
     whenReady: () => ({ then: (fn) => { readyFn = fn; if (ready) { isReady = true; fn(); } } }),
     setAsDefaultProtocolClient: (...a) => { events.push(['protocol', ...copy(a)]); return true; },
+    setAppUserModelId: (id) => { events.push(['aumid', id]); },
     // Như Electron: false cho tới khi app này được đăng ký (ở đây: chưa bao giờ, nên main.js luôn đăng ký đúng một lần mỗi lần mở).
     isDefaultProtocolClient: (...a) => { events.push(['is-protocol', ...copy(a)]); return false; },
     setUserTasks: (tasks) => { events.push(['tasks', copy(tasks)]); return true; },
     dock: platform === 'darwin' ? { bounce: (type) => { events.push(`bounce:${type}`); return 1; }, setMenu: (m) => { events.push(['dockMenu', copy(m)]); } } : undefined,
   });
+  if (noAumid) delete app.setAppUserModelId;
   const electron = {
     app, BrowserWindow: FakeWindow, shell: { openExternal(url) { externals.push(url); }, openPath(f) { opened.push(f); return Promise.resolve(openPathResult); } },
     dialog: { showMessageBoxSync: (...a) => { boxes.push(copy(a.at(-1))); return leaveChoice; },
