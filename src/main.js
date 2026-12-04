@@ -273,7 +273,7 @@ function tagRequests() {
     d.requestHeaders['X-Softe-Client'] = CLIENT;
     cb({ requestHeaders: d.requestHeaders });
   });
-  // Chỉ cấp micro (nói chuyện, thu giọng), sao chép, toàn màn hình, và chỉ cho softe.ai (config.allowedPermission); mọi quyền khác từ chối.
+  // Chỉ cấp micro (nói chuyện, thu giọng), hình (CHỈ ở trang xác minh danh tính), sao chép, toàn màn hình, và chỉ cho softe.ai (config.allowedPermission); mọi quyền khác từ chối.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     cb(allowedPermission(permission, details.requestingUrl, cfg.site, details));
   });

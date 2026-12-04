@@ -28,6 +28,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
                     primary = true, ready = true, focused = true, leaveChoice = 1, netFetch = null, openPathResult = '', updateChoice = 0 } = {}) {
   const calls = []; const timers = []; const timerFns = []; const netCalls = []; const infoBoxes = []; const errorBoxes = []; const progress = []; const opened = []; const windows = []; const events = [];
   const handlers = {}; const schemes = []; // ô cửa softeLocal: các lời gọi ipcMain.handle; địa chỉ riêng đã đăng ký
+  const permissions = {}; // hai bộ nghe quyền của web mà main.js đăng ký (xin quyền: request, kiểm quyền: check)
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'softe-ud-'));
   const boxes = []; const externals = []; const popups = []; // địa chỉ mở bằng ứng dụng của máy; menu chuột phải đã bật lên
   let menu = null; let readyFn = null; let isReady = false;
@@ -70,7 +71,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     net: netFetch ? { fetch: (url, o) => { netCalls.push(url); return netFetch(url, o); } } : undefined, nativeTheme: { shouldUseDarkColors: false },
     clipboard: { writeText(text) { events.push(['clipboard', text]); } },
     Menu: { setApplicationMenu(m) { menu = copy(m); events.push('menu'); }, buildFromTemplate: (t) => Object.assign(t, { popup() { popups.push(copy(t)); } }) },
-    session: { defaultSession: Object.assign(new EventEmitter(), { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }) },
+    session: { defaultSession: Object.assign(new EventEmitter(), { webRequest: { onBeforeSendHeaders() {} }, setPermissionRequestHandler(fn) { permissions.request = fn; }, setPermissionCheckHandler(fn) { permissions.check = fn; } }) },
     Notification: Object.assign(function Notification(o) { this.options = o; this.on = () => {}; this.show = () => { events.push(['notification', o]); }; }, { isSupported: () => true }),
     screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
     ipcMain: { handle(ch, fn) { handlers[ch] = fn; }, on() {}, removeListener() {} },
@@ -90,7 +91,7 @@ function bootMain({ locale = 'vi-VN', loadFileFails = false, platform = process.
     (fn, ms) => { timers.push(`setTimeout ${ms}`); timerFns.push(fn); }, (fn, ms) => { timers.push(`setInterval ${ms}`); timerFns.push(fn); });
   const at = (url) => { const w = windows.at(-1); if (w) w.webContents.url = url; };
   const m = {
-    app, session: electron.session, calls, timers, timerFns, netCalls, infoBoxes, errorBoxes, progress, opened, windows, events, at, externals, popups, boxes, handlers, schemes, userData,
+    app, session: electron.session, permissions, calls, timers, timerFns, netCalls, infoBoxes, errorBoxes, progress, opened, windows, events, at, externals, popups, boxes, handlers, schemes, userData,
     get w() { return windows.at(-1); },
     get wc() { return windows.at(-1).webContents; },
     get menu() { return menu; },

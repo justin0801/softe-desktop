@@ -11,6 +11,14 @@ SOFTE_URL=https://staging.softe.ai SOFTE_API=https://staging-api.softe.ai/v1 npm
 npm test
 ```
 
+## Bản 1.5.0: camera cho xác minh danh tính (eKYC)
+- Trang **Xác minh danh tính** của softe.ai (`/account/ekyc`, bản tiếng Anh `/en/account/ekyc`) chụp giấy tờ (CCCD hoặc hộ chiếu) và khuôn mặt bằng camera của máy.
+  App chỉ cho mở camera ở **đúng trang đó** (`src/config.js::allowedMedia`): mọi trang khác của softe.ai, cửa sổ con và khung con không bao giờ mở được hình. Micro vẫn dùng như cũ.
+- **Mac:** lần đầu bấm chụp, hệ điều hành hỏi quyền camera (lời giải thích có cả tiếng Việt và tiếng Anh). Lỡ từ chối thì bật lại ở Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Camera > Softe.
+  **Windows:** Cài đặt > Quyền riêng tư > Camera phải cho ứng dụng trên máy tính dùng camera.
+- Ảnh chụp chỉ nằm trong bộ nhớ của trang cho tới khi gửi đi; app không có mã lưu ảnh ra đĩa.
+- **Chưa thử trên máy thật** (Mac và Windows): hộp xin quyền camera của Mac, chọn đúng camera khi máy có nhiều camera, đóng cửa sổ chụp thì đèn camera tắt ngay.
+
 ## Bản 1.4.0: tải tệp, nhớ cửa sổ, nhận diện mới
 (Đọc PDF ngay trên máy: xem mục "Xử lý tệp trên máy" ở cuối.)
 - **Tải tệp về** lưu thẳng vào thư mục Tải xuống (tên an toàn, không ghi đè tệp cũ), có tiến độ trên thanh tác vụ / Dock và thông báo khi xong; bấm thông báo để mở thư mục chứa tệp. App không tự mở tệp tải về.
@@ -79,7 +87,7 @@ App có hai trang riêng, là tệp tĩnh trong `src/pages/`, có Mochi (bạn �
 - Chỉ `https://softe.ai` (và `www`) mở trong cửa sổ app; link khác mở bằng ứng dụng của máy, và chỉ web, email, điện thoại (`http`, `https`, `mailto`, `tel`): `file:`, `javascript:`, `ms-msdt:`... không bao giờ.
 - Địa chỉ máy chủ cố định khi đã đóng gói (không đổi được bằng biến môi trường).
 - Tự cập nhật: **không cài file nếu thiếu hoặc sai SHA-256**, link phải là https.
-- Chỉ cấp cho softe.ai: micro, sao chép (nút "Sao chép" của web), toàn màn hình (xem trước của trình dựng phim); mọi quyền khác bị từ chối (`config.allowedPermission`).
+- Chỉ cấp cho softe.ai: micro, camera (**chỉ ở trang xác minh danh tính**, không kèm tiếng, không ở khung con), sao chép (nút "Sao chép" của web), toàn màn hình (xem trước của trình dựng phim); mọi quyền khác bị từ chối, kể cả chia sẻ màn hình (`config.allowedPermission`).
 - Đường dẫn `softe://` là dữ liệu không đáng tin: chỉ năm dạng, tham số kiểm như trang web, không bao giờ mở địa chỉ nào ngoài softe.ai.
 - Không có khóa bí mật trong repo. Khóa ký số để trong GitHub Secrets.
 

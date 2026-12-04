@@ -37,23 +37,49 @@ function externalOk(url) {
   return true;
 }
 
-// Quyền web được cấp, chỉ cho softe.ai: CHỈ MICRO (nói chuyện, thu giọng), sao chép (nút "Sao chép" của web), toàn màn hình (xem trước của trình dựng phim).
-// Quyền 'media' của Electron gồm cả micro và hình: chỉ cấp khi yêu cầu chỉ có âm thanh. Mọi quyền khác từ chối (không hình, không vị trí, không thông báo, không đọc clipboard).
+// Quyền web được cấp, chỉ cho softe.ai: micro (nói chuyện, thu giọng), HÌNH CHỈ Ở TRANG XÁC MINH DANH TÍNH (chụp giấy tờ và khuôn mặt), sao chép (nút "Sao chép" của web),
+// toàn màn hình (xem trước của trình dựng phim). Quyền 'media' của Electron gồm cả micro và hình, nên đi qua `allowedMedia`:
+//   - chỉ âm thanh: mọi trang của softe.ai;
+//   - chỉ hình: DUY NHẤT trang xác minh danh tính (EKYC_PAGES), khung trên cùng, không kèm tiếng;
+//   - cả hai cùng lúc, thiếu loại, rỗng, loại lạ: từ chối.
+// Mọi quyền khác từ chối (không vị trí, không thông báo, không đọc clipboard, không chia sẻ màn hình).
 const GRANTED = new Set(['media', 'clipboard-sanitized-write', 'fullscreen']);
 
-// details của lời xin quyền có `mediaTypes` (mảng); details của lần kiểm quyền có `mediaType` ('audio' | 'video' | 'unknown').
-// Lời xin: phải là mảng không rỗng và chỉ toàn 'audio' (thiếu hay rỗng thì từ chối). Lần kiểm chỉ báo trạng thái, không cấp quyền thật
-// (cấp thật đi qua lời xin ở trên), nên 'unknown' (như liệt kê thiết bị) được trả lời như micro; 'video' và mọi giá trị lạ thì từ chối.
-function allowedMedia(details) {
+// Trang xác minh danh tính của web (softe-fe: `/account/ekyc`, bản tiếng Anh `/en/account/ekyc`). Đường dẫn phải KHỚP CHÍNH XÁC (không đuôi, không đường con, không đổi hoa thường):
+// địa chỉ "lần cuối khung đó tải" đã qua chuyển hướng, nên đây là trang người dùng đang nhìn. Trang khác của softe.ai không bao giờ mở được hình.
+const EKYC_PAGES = Object.freeze(['/account/ekyc', '/en/account/ekyc']);
+function onEkycPage(url, site) {
+  if (typeof url !== 'string' || !allowedHost(url, site)) return false;
+  let u, base;
+  try { u = new URL(url); base = new URL(site); } catch { return false; }
+  if (u.port !== base.port) return false;   // allowedHost không xét cổng; hình thì phải đúng cả gốc (giao thức, tên miền, cổng)
+  return EKYC_PAGES.includes(u.pathname);
+}
+
+// Lời xin quyền có `mediaTypes` (mảng); lần kiểm quyền có `mediaType` ('audio' | 'video' | 'unknown'). Cả hai đều mang `requestingUrl` (trang đang hỏi) và `isMainFrame`.
+// Hình chỉ khi biết chắc trang đang hỏi: thiếu `requestingUrl`, hay khung con (`isMainFrame === false`) thì từ chối.
+// Lần kiểm chỉ báo trạng thái, không cấp quyền thật (cấp thật đi qua lời xin), nên 'unknown' (như liệt kê thiết bị) được trả lời như micro; mọi giá trị lạ thì từ chối.
+function cameraPage(d, site) {
+  return d.isMainFrame !== false && onEkycPage(d.requestingUrl, site);
+}
+function allowedMedia(details, site) {
   const d = details || {};
-  if (Array.isArray(d.mediaTypes)) return d.mediaTypes.length > 0 && d.mediaTypes.every((t) => t === 'audio');
-  if (typeof d.mediaType === 'string') return d.mediaType === 'audio' || d.mediaType === 'unknown';
+  if (Array.isArray(d.mediaTypes)) {
+    const t = d.mediaTypes;
+    if (t.length === 0) return false;
+    if (t.every((x) => x === 'audio')) return true;
+    return t.every((x) => x === 'video') && cameraPage(d, site);
+  }
+  if (typeof d.mediaType === 'string') {
+    if (d.mediaType === 'audio' || d.mediaType === 'unknown') return true;
+    return d.mediaType === 'video' && cameraPage(d, site);
+  }
   return false;
 }
 
 function allowedPermission(permission, url, site, details) {
   if (!GRANTED.has(permission) || !allowedHost(url || '', site)) return false;
-  return permission === 'media' ? allowedMedia(details) : true;
+  return permission === 'media' ? allowedMedia(details, site) : true;
 }
 
-module.exports = { resolve, allowedHost, allowedPermission, allowedMedia, externalOk, PROD_SITE, PROD_API };
+module.exports = { resolve, allowedHost, allowedPermission, allowedMedia, onEkycPage, EKYC_PAGES, externalOk, PROD_SITE, PROD_API };

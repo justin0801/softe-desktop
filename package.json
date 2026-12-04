@@ -1,7 +1,7 @@
 {
   "name": "softe-desktop",
   "productName": "Softe",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "softe.ai cho Mac và Windows",
   "main": "src/main.js",
   "author": "CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM",
@@ -57,7 +57,8 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Softe dùng micro khi bạn bấm nút: đọc chính tả vào ô chat, trò chuyện bằng giọng nói và thu giọng trong trình dựng phim. Âm thanh không được lưu trên máy. / Softe uses the microphone only when you press a button: dictation in the chat box, voice conversations and voice recording in the video editor. Audio is not kept on your device."
+        "NSMicrophoneUsageDescription": "Softe dùng micro khi bạn bấm nút: đọc chính tả vào ô chat, trò chuyện bằng giọng nói và thu giọng trong trình dựng phim. Âm thanh không được lưu trên máy. / Softe uses the microphone only when you press a button: dictation in the chat box, voice conversations and voice recording in the video editor. Audio is not kept on your device.",
+        "NSCameraUsageDescription": "Softe chỉ dùng camera ở bước xác minh danh tính (eKYC), khi bạn bấm chụp giấy tờ hoặc khuôn mặt. Ảnh không được lưu trên máy này. / Softe uses the camera only in identity verification (eKYC), when you press the button to photograph your document or your face. Photos are not kept on this device."
       }
     },
     "win": {
