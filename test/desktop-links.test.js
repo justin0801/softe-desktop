@@ -29,6 +29,25 @@ test('softe:// được đăng ký cho app: bản cài một kiểu, chạy từ
   assert.deepStrictEqual(second.timers, [], 'không hẹn kiểm tra cập nhật');
 });
 
+test('Windows: mã định danh của app (AppUserModelID) là appId của gói cài, đặt một lần TRƯỚC khi có cửa sổ, thông báo hay menu; Mac / Linux không đặt', () => {
+  const pkg = require('../package.json');
+  const { APP_ID } = require('../src/brand');
+  assert.strictEqual(APP_ID, pkg.build.appId, 'cùng mã với "build.appId": trình cài đặt NSIS gắn mã này vào lối tắt Start Menu, thông báo mới hiện đúng tên');
+  const win = bootMain({ platform: 'win32', argv: ['C:\\Softe\\Softe.exe'] });
+  const ids = win.events.filter((e) => Array.isArray(e) && e[0] === 'aumid');
+  assert.deepStrictEqual(ids, [['aumid', APP_ID]], 'đúng một lần');
+  const at = win.events.findIndex((e) => Array.isArray(e) && e[0] === 'aumid');
+  const first = (pred) => win.events.findIndex(pred);
+  assert.ok(at >= 0 && at < first((e) => e === 'menu'), 'trước khi dựng menu');
+  assert.ok(at < first((e) => Array.isArray(e) && e[0] === 'protocol'), 'trước khi đăng ký softe://');
+  assert.ok(at < first((e) => Array.isArray(e) && e[0] === 'tasks'), 'trước danh sách nhảy');
+  for (const platform of ['darwin', 'linux']) {
+    assert.deepStrictEqual(bootMain({ platform }).events.filter((e) => Array.isArray(e) && e[0] === 'aumid'), [], `${platform}: không có khái niệm này`);
+  }
+  // Electron cũ hay bản giả không có hàm này: app vẫn mở bình thường
+  assert.doesNotThrow(() => bootMain({ platform: 'win32', noAumid: true }));
+});
+
 test('lần mở đầu bằng đường dẫn (Windows): màn chờ trước, rồi mở đúng trang đó; mất mạng rồi thử lại vẫn mở trang đó; vào được rồi thì thôi', () => {
   const m = bootMain({ platform: 'win32', argv: ['C:\\Softe\\Softe.exe', GH_LINK] });
   assert.deepStrictEqual(m.files().map((f) => f.file), ['splash.html'], 'màn chờ hiện ngay như mọi lần');
@@ -235,23 +254,46 @@ test('máy tiếng Anh: lúc chưa có trang thì chữ tiếng Anh; softe.ai m�
 });
 
 test('link ra ngoài: web, email và điện thoại mở bằng ứng dụng của máy; file:, javascript:, blob: và mọi kiểu khác không bao giờ; link softe.ai ở lại trong app', () => {
-  const m = bootMain();
-  m.finish(SPLASH); m.navigate(SITE_URL);
-  for (const url of ['https://example.com/a', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789']) {
-    assert.strictEqual(m.open(url).action, 'deny', `${url}: cửa sổ mới bị từ chối`);
-    assert.strictEqual(m.navigating(url), true, `${url}: không rời khỏi trang`);
+  const fresh = () => { const w = bootMain(); w.finish(SPLASH); w.navigate(SITE_URL); return w; };
+  const GOOD = ['https://example.com/a', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789'];
+  // mở bằng window.open và bằng đổi địa chỉ (will-navigate): mỗi lần đúng một lần mở, và mở đúng bản ĐÃ CHUẨN HÓA ("http://example.com" thành "http://example.com/")
+  const byOpen = fresh(); const byNav = fresh();
+  for (const url of GOOD) {
+    assert.strictEqual(byOpen.open(url).action, 'deny', `${url}: cửa sổ mới bị từ chối`);
+    assert.strictEqual(byNav.navigating(url), true, `${url}: không rời khỏi trang`);
   }
-  assert.deepStrictEqual(m.externals, ['https://example.com/a', 'https://example.com/a', 'http://example.com', 'http://example.com', 'mailto:support@softe.ai', 'mailto:support@softe.ai',
-    'mailto:support@softe.ai?subject=Hello&body=Hi', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789', 'tel:+84123456789'], 'mỗi lần đúng một lần mở');
-  const before = m.externals.length;
-  for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'blob:https://softe.ai/abc', 'data:text/html,x', 'ms-msdt:/id x', 'mailto:a@b.c?attachment=C:/x', 'mailto:a@b.c?attach=x', 'vscode://x', '']) {
+  const SHOWN = ['https://example.com/a', 'http://example.com/', 'mailto:support@softe.ai', 'mailto:support@softe.ai?subject=Hello&body=Hi', 'tel:+84123456789'];
+  assert.deepStrictEqual(byOpen.externals, SHOWN);
+  assert.deepStrictEqual(byNav.externals, SHOWN);
+  const m = fresh();
+  for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'blob:https://softe.ai/abc', 'data:text/html,x', 'ms-msdt:/id x', 'mailto:a@b.c?attachment=C:/x', 'mailto:a@b.c?attach=x', 'vscode://x', '', 'tel:+1;ext="x', 'tel://123']) {
     assert.strictEqual(m.open(bad).action, 'deny', bad);
     assert.strictEqual(m.navigating(bad), true, bad);
   }
-  assert.strictEqual(m.externals.length, before, 'không mở gì lạ');
+  assert.deepStrictEqual(m.externals, [], 'không mở gì lạ');
   assert.strictEqual(m.open(`${SITE_URL}/legal/terms`).action, 'allow', 'trang softe.ai mở được cửa sổ mới');
   assert.strictEqual(m.navigating(`${SITE_URL}/chat`), false, 'đi tới trang softe.ai trong cửa sổ: để yên');
-  assert.strictEqual(m.externals.length, before);
+  assert.deepStrictEqual(m.externals, []);
+  // cổng lạ của softe.ai không phải trang của app: ra trình duyệt, không ở lại trong cửa sổ
+  assert.strictEqual(m.open('https://softe.ai:8443/x').action, 'deny');
+  assert.strictEqual(m.navigating('https://softe.ai:444/x'), true);
+  assert.deepStrictEqual(m.externals, ['https://softe.ai:8443/x', 'https://softe.ai:444/x']);
+});
+
+test('trần nhịp mở link ra ngoài: vòng lặp trong trang (hay khung con bên thứ ba) chỉ mở được 8 lần mỗi 10 giây; link hỏng không tốn lượt', () => {
+  const m = bootMain();
+  m.finish(SPLASH); m.navigate(SITE_URL);
+  for (let i = 0; i < 200; i += 1) {
+    m.open(`https://phish.example/${i}`);
+    m.open('mailto:a@b.c?attach=x'); m.open('file:///etc/passwd'); m.open('tel:+1;ext="x');   // không qua kiểm: không tính vào trần
+    m.navigating(`tel:+8490000${String(i).padStart(4, '0')}`);
+  }
+  assert.strictEqual(m.externals.length, 8, 'đúng 8 lần, phần còn lại bị bỏ im lặng');
+  assert.strictEqual(m.externals[0], 'https://phish.example/0');
+  // cửa sổ mới / app mở lại có trần riêng (mỗi lần mở app tính lại)
+  const again = bootMain(); again.finish(SPLASH); again.navigate(SITE_URL);
+  assert.strictEqual(again.open('https://example.com/ok').action, 'deny');
+  assert.deepStrictEqual(again.externals, ['https://example.com/ok']);
 });
 
 test('cửa sổ con (link target=_blank tới softe.ai) và cửa sổ con của nó giữ cùng luật: ra ngoài thì mở bằng ứng dụng của máy, softe.ai ở lại', () => {
@@ -293,6 +335,11 @@ test('menu chuột phải: ô nhập có Hoàn tác / Cắt / Sao chép / Dán /
   assert.deepStrictEqual(roles(m.popups.at(-1)), ['Soạn email', 'Sao chép địa chỉ email']);
   m.popups.at(-1)[1].click();
   assert.deepStrictEqual(m.events.filter((e) => e[0] === 'clipboard').at(-1), ['clipboard', 'support@softe.ai']);
+  // chính tả: từ gạch đỏ trong ô nhập có gợi ý; bấm gợi ý thay từ trong trang, bấm "Thêm vào từ điển" nhớ từ cho người dùng
+  m.rightClick({ isEditable: true, misspelledWord: 'chao', dictionarySuggestions: ['chào', 'cháo'] });
+  assert.deepStrictEqual(roles(m.popups.at(-1)).slice(0, 5), ['chào', 'cháo', 'separator', 'Thêm vào từ điển', 'separator']);
+  m.popups.at(-1)[1].click(); m.popups.at(-1)[3].click();
+  assert.deepStrictEqual(m.events.filter((e) => Array.isArray(e) && (e[0] === 'replace' || e[0] === 'learn')), [['replace', 'cháo'], ['learn', 'chao']]);
   const n = m.popups.length;
   for (const bad of ['javascript:alert(1)', 'blob:https://softe.ai/x', 'file:///etc/passwd', 'ms-msdt:/id x']) m.rightClick({ linkURL: bad });
   assert.strictEqual(m.popups.length, n, 'link kiểu lạ: không hiện gì');

@@ -61,6 +61,32 @@ test('tải tệp: tên an toàn (đường dẫn, ký tự điều khiển, tê
   assert.strictEqual(downloads.progress(500, 100), 1);
 });
 
+test('tải tệp: tên hiểm (đổi chiều chữ, tên thiết bị Windows biến thể, lối tắt / chương trình) bị vô hiệu; không bao giờ ghi đè tệp đã có', () => {
+  const name = downloads.safeName;
+  // đổi chiều chữ và ký tự định dạng vô hình: bỏ hết (U+2066-2069, 061C, 200B-200F, 202A-202E, 2060-206F, FEFF), nên "gpj.exe" không đọc ngược thành "exe.jpg"
+  assert.strictEqual(name('report\u2067gpj.exe'), 'reportgpj.exe.download');
+  assert.strictEqual(name('x\u2066.pdf\u2069.txt'), 'x.pdf.txt');
+  for (const ch of ['\u061c', '\u2066', '\u2067', '\u2068', '\u2069', '\u200b', '\u200e', '\u202e', '\u2060', '\u206a', '\ufeff', '\u2028', '\u2029']) assert.strictEqual(name(`a${ch}b.pdf`), 'ab.pdf', JSON.stringify(ch));
+  // tên thiết bị: theo phần trước dấu chấm ĐẦU TIÊN, bỏ dấu cách cuối, cả số mũ và CONIN$ / CLOCK$
+  for (const dev of ['CON.tar.gz', 'con .txt', 'Nul.a.b', 'aux', 'PRN.', 'COM1.txt', 'com0', 'LPT9.x.y', 'COM\u00b9.txt', 'lpt\u00b2', 'COM\u00b3.a', 'CONIN$.txt', 'conout$', 'CLOCK$'])
+    assert.ok(name(dev).startsWith('_'), `${dev} -> ${name(dev)}`);
+  for (const fine of ['console.txt', 'communication.txt', 'com10.txt', 'auxiliary.pdf', 'nullable.csv', 'my.con.txt', 'lpt.txt']) assert.strictEqual(name(fine), fine, fine);
+  // chạy được / lối tắt / mở được bằng một cú bấm đúp: thêm ".download" (dữ liệu còn nguyên, không chạy bằng bấm đúp); chỉ xét phần mở rộng CUỐI, không phân biệt chữ hoa
+  for (const bad of ['setup.exe', 'SETUP.EXE', 'a.msi', 'x.bat', 'x.cmd', 'x.scr', 'x.pif', 'x.lnk', 'x.url', 'x.scf', 'x.library-ms', 'x.search-ms', 'x.vbs', 'x.ps1', 'x.hta', 'x.reg', 'x.jar', 'x.app', 'x.command', 'x.pkg', 'x.iso', 'x.msix', 'hoa-don.pdf.exe', 'a.txt:evil.exe'])
+    assert.ok(name(bad).endsWith('.download'), `${bad} -> ${name(bad)}`);
+  assert.strictEqual(name('a.exe.download'), 'a.exe.download', 'đã vô hiệu rồi thì giữ nguyên');
+  assert.strictEqual(name('.url'), 'url', 'không có tên thì dấu chấm đầu bị bỏ, không còn phần mở rộng');
+  for (const fine of ['bao-cao.pdf', 'a.docx', 'b.xlsx', 'c.pptx', 'd.csv', 'e.md', 'f.txt', 'g.zip', 'h.mp4', 'i.png', 'j.jpg', 'k.wav', 'l.json', 'm.html', 'n.py', 'o.js', 'p.dll', 'q.exe.txt']) assert.strictEqual(name(fine), fine, fine);
+  const long = name(`${'b'.repeat(300)}.exe`);
+  assert.ok(long.length <= downloads.MAX_NAME + '.download'.length && long.endsWith('.exe.download'), 'tên dài: phần mở rộng nguy hiểm không bị cắt mất để lọt');
+  assert.ok([...downloads.RISKY].every((x) => /^[a-z0-9-]+$/.test(x)), 'danh sách chỉ gồm chữ thường');
+  // ghi đè: không bao giờ trả đường dẫn đang có tệp
+  const taken = new Set([path.join('/d', 'a.pdf')]); for (let i = 1; i < 1000; i += 1) taken.add(path.join('/d', `a (${i}).pdf`));
+  const got = downloads.uniquePath('/d', 'a.pdf', (f) => taken.has(f), () => 'zz');
+  assert.ok(got && !taken.has(got), `hết 999 số vẫn ra tên mới: ${got}`);
+  assert.strictEqual(downloads.uniquePath('/d', 'a.pdf', () => true), null, 'đâu cũng trùng: trả null (Electron hỏi người dùng), không trả tệp đang có');
+});
+
 function fakeItem(name, total = 100) {
   const handlers = {};
   return { saved: null, getFilename: () => name, setSavePath(p) { this.saved = p; }, getReceivedBytes: () => 40, getTotalBytes: () => total, isPaused: () => false,

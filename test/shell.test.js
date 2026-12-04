@@ -203,8 +203,12 @@ test('mọi trang: <img> Mochi chỉ để nhìn (trang trí, không bấm, khô
   const want = { 'splash.html': 'loading.svg', 'offline.vi.html': 'oops.svg', 'offline.en.html': 'oops.svg' };
   for (const f of HTML_FILES) {
     const t = tags(pageHtml[f]);
-    const imgs = t.filter((x) => x.tag === 'img');
-    assert.strictEqual(imgs.length, 1, `${f}: đúng một ảnh (tối đa một Mochi cử động)`);
+    const imgs = t.filter((x) => x.tag === 'img' && x.attrs.class === 'mochi');
+    assert.strictEqual(imgs.length, 1, `${f}: đúng một ảnh Mochi (tối đa một Mochi cử động)`);
+    // ngoài Mochi chỉ có đúng MỘT ảnh nữa: logo của Softe (không phải Mochi, có tên cho trình đọc màn hình, cũng không bấm được)
+    const others = t.filter((x) => x.tag === 'img' && x.attrs.class !== 'mochi');
+    assert.deepStrictEqual(others.map((x) => [x.attrs.class, x.attrs.src, x.attrs.alt]), [['logo', 'logo-light.svg', 'softe.ai']], `${f}: ảnh khác Mochi chỉ là logo`);
+    assert.ok(!others[0].parents.some((p) => ['a', 'button', 'label', 'summary'].includes(p)), `${f}: logo không nằm trong thẻ bấm được`);
     const img = imgs[0];
     assert.strictEqual(img.attrs.src, `../mochi/${want[f]}`, f);
     assert.strictEqual(img.attrs['data-still'], '../mochi/mascot.svg', `${f}: ảnh tĩnh sau 20 giây`);
@@ -259,10 +263,10 @@ test('mọi trang: Mochi nhỏ một nửa so với trước (chủ dự án yê
   // (bộ chọn theo id #mochi, theo thẻ img, `*`, min-width, zoom, transform, @media... đều hiện ra ở đây và làm test đỏ).
   const SIZING = /^(width|height|min-width|max-width|min-height|max-height|inline-size|block-size|min-inline-size|max-inline-size|min-block-size|max-block-size|aspect-ratio|zoom|transform|scale|translate|contain-intrinsic-[a-z-]+|object-fit|object-position)$/;
   const sizing = decls.filter(([, p]) => SIZING.test(p)).map(([s, p]) => `${s} { ${p} }`).sort();
-  assert.deepStrictEqual(sizing, ['.mochi { aspect-ratio }', '.mochi { height }', '.mochi { width }', '.page { min-height }', 'body { height }', 'html { height }', 'p { max-width }'], 'chỉ .mochi đặt cỡ cho Mochi; không luật nào khác (id, thẻ img, *, media...) đặt lại cỡ');
+  assert.deepStrictEqual(sizing, ['.logo { height }', '.logo { max-width }', '.mochi { aspect-ratio }', '.mochi { height }', '.mochi { width }', '.page { min-height }', 'body { height }', 'html { height }', 'p { max-width }'], 'chỉ .mochi đặt cỡ cho Mochi; không luật nào khác (id, thẻ img, *, media...) đặt lại cỡ');
   assert.ok(!decls.some(([, , v]) => /!important/i.test(v) && /width|height/.test(v)), 'không !important về cỡ');
   for (const f of HTML_FILES) {
-    const img = tags(pageHtml[f]).find((x) => x.tag === 'img');
+    const img = tags(pageHtml[f]).find((x) => x.tag === 'img' && x.attrs.class === 'mochi');
     assert.strictEqual(img.attrs.width, '96', `${f}: width gợi ý (trước khi CSS tải)`);
     assert.strictEqual(img.attrs.height, '96', `${f}: height gợi ý`);
     assert.strictEqual(img.attrs.class, 'mochi', `${f}: ảnh Mochi chỉ lấy cỡ từ class .mochi`);
@@ -682,7 +686,7 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(createBody, /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(allowedHost\(url, cfg\.site\)\) return \{ action: 'allow' \};\s*external\(url\);\s*return \{ action: 'deny' \};\s*\}\)/);
   assert.match(createBody, /on\('will-navigate', \(e, url\) => \{\s*if \(!allowedHost\(url, cfg\.site\)\) \{ e\.preventDefault\(\); external\(url\); \}\s*\}\)/);
   // Link ra ngoài: MỘT hàm cho cả cửa sổ chính và cửa sổ con, chỉ http(s), mailto, tel đã kiểm (config.externalOk); shell.openExternal không gọi ở chỗ nào khác
-  assert.match(main, /function external\(url\) \{ if \(externalOk\(url\)\) shell\.openExternal\(url\); \}/);
+  assert.match(main, /const externalLimit = throttle\.limiter\(\{ max: 8, perMs: 10_000 \}\);\s*function external\(url\) \{ const href = externalHref\(url\); if \(href && externalLimit\(\)\) shell\.openExternal\(href\); \}/);
   assert.strictEqual(count(/shell\.openExternal\(/g), 1, 'shell.openExternal chỉ trong external()');
   // cửa sổ con (link target=_blank tới softe.ai) và cửa sổ con của nó: cùng luật như cửa sổ chính
   const guardBody = /function guard\(contents\) \{[\s\S]*?\n\}\n/.exec(main)[0];
@@ -690,8 +694,11 @@ test('main.js: luật bảo mật của repo còn nguyên (cách ly, sandbox, pr
   assert.match(guardBody, /on\('will-navigate', \(e, url\) => \{\s*if \(!allowedHost\(url, cfg\.site\)\) \{ e\.preventDefault\(\); external\(url\); \}\s*\}\)/);
   assert.match(guardBody, /on\('did-create-window', \(child\) => guard\(child\.webContents\)\)/);
   assert.match(createBody, /on\('did-create-window', \(child\) => guard\(child\.webContents\)\)/);
-  // menu chuột phải: chỉ dựng từ thông tin của lần bấm (context.js)
-  assert.match(main, /context\.contextTemplate\(params, say\(\), \{ open: external, copy: \(text\) => clipboard\.writeText\(text\) \}\)/);
+  // menu chuột phải: chỉ dựng từ thông tin của lần bấm (context.js); (test bỏ chú thích của main.js trước khi so, nên mẫu dưới đây không có chú thích)
+  assert.match(main, /context\.contextTemplate\(params, say\(\), \{\s*open: external, copy: \(text\) => clipboard\.writeText\(text\),\s*replace: \(text\) => \{ try \{ contents\.replaceMisspelling\(text\); \} catch \{[^}]*\} \},\s*learn: \(word\) => \{ try \{ contents\.session\.addWordToSpellCheckerDictionary\(word\); \} catch \{[^}]*\} \},\s*\}\)/);
+  // Chính tả: hai hành động của menu chỉ thay từ gạch đỏ / nhớ từ cho người dùng, không chỗ nào khác trong main.js
+  assert.strictEqual(count(/replaceMisspelling\(/g), 1);
+  assert.strictEqual(count(/addWordToSpellCheckerDictionary\(/g), 1);
   assert.match(main, /d\.requestHeaders\['X-Softe-Client'\] = CLIENT/);
   assert.match(main, /const CLIENT = plat === 'mac' \? 'desktop-mac' : 'desktop-win'/);
   assert.match(main, /cb\(allowedPermission\(permission, details\.requestingUrl, cfg\.site, details\)\)/);

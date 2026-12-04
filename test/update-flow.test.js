@@ -13,7 +13,7 @@ const nag = require('../src/update-nag');
 const { bootMain, flush, SITE_URL, PAGES_URL } = require('./main-harness');
 
 const SHA = crypto.createHash('sha256').update('hello').digest('hex');
-const ANSWER = { update: true, version: '1.9.0', url: 'https://downloads.softe.ai/Softe-1.9.0.dmg', sha256: SHA, size: 5, notes: 'x' };
+const ANSWER = { update: true, version: '1.9.0', url: 'https://github.com/justin0801/softe-desktop/releases/download/v1.9.0/Softe-1.9.0-mac.dmg', sha256: SHA, size: 5, notes: 'x' };
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sd-')), 'f.bin');
 
 // ---- updater.js: hạn giờ và máy chủ cho phép ----
@@ -59,14 +59,6 @@ test('một hàm báo tiến độ bị lỗi không làm hỏng việc tải', 
   assert.ok(fs.existsSync(dest));
 });
 
-test('chỉ nhận link từ softe.ai hoặc GitHub; host lạ bị từ chối (kể cả tên giống)', () => {
-  for (const ok of ['https://softe.ai/a.dmg', 'https://downloads.softe.ai/a.dmg', 'https://files.softe.ai/x/a.exe', 'https://github.com/softe/softe-desktop/releases/download/v1/a.dmg'])
-    assert.ok(u.parseAnswer({ ...ANSWER, url: ok }), ok);
-  for (const bad of ['https://evil.example/a.dmg', 'https://softe.ai.evil.example/a.dmg', 'https://evilsofte.ai/a.dmg', 'https://github.com.evil.example/a',
-                     'https://objects.githubusercontent.com/a.dmg', 'https://gist.github.com/a', 'https://xsofte.ai/a'])
-    assert.strictEqual(u.parseAnswer({ ...ANSWER, url: bad }), null, bad);
-});
-
 test('link GitHub chuyển tiếp: địa chỉ cuối phải là githubusercontent hoặc softe.ai; nơi lạ bị từ chối dù mã băm đúng', async () => {
   const via = (url) => async () => ({ ok: true, url, body: Readable.from([Buffer.from('hello')]) });
   const ok = tmp();
@@ -76,6 +68,17 @@ test('link GitHub chuyển tiếp: địa chỉ cuối phải là githubusercont
   await assert.rejects(u.download({ ...ANSWER }, bad, via('https://evil.example/x')), /bad_host/);
   assert.ok(!fs.existsSync(bad));
   await assert.rejects(u.download({ ...ANSWER }, tmp(), via('https://githubusercontent.com.evil.example/x')), /bad_host/);
+  // chuyển hướng hạ xuống http (hay có user:pass) là từ chối dù tên máy đúng
+  for (const down of ['http://objects.githubusercontent.com/x', 'http://github.com/x', 'https://u:p@objects.githubusercontent.com/x']) {
+    const f = tmp();
+    await assert.rejects(u.download({ ...ANSWER }, f, via(down)), /bad_host/, down);
+    assert.ok(!fs.existsSync(f));
+  }
+  // nơi của softe.ai và github.com vẫn được; tên con lạ của softe.ai thì không
+  const fine = tmp();
+  await u.download({ ...ANSWER }, fine, via('https://api.softe.ai/v1/f/x'));
+  assert.ok(fs.existsSync(fine));
+  await assert.rejects(u.download({ ...ANSWER }, tmp(), via('https://shop.softe.ai/x')), /bad_host/);
 });
 
 // ---- update-nag.js ----

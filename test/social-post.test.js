@@ -45,13 +45,16 @@ test('địa chỉ dài hơn giới hạn của app (2048) thì app không mở:
 });
 
 test('main.js thật: window.open tới trang mạng xã hội bị từ chối trong app và mở đúng một lần bằng trình duyệt của máy', () => {
-  const m = bootMain();
-  m.finish(SPLASH); m.navigate(SITE_URL);
+  // Mỗi lần bấm của người dùng thật cách nhau; trần nhịp của app (8 lần / 10 giây, chỉ để chặn vòng lặp trong trang) không bao giờ chạm họ. Mỗi trang ở một lần mở app riêng.
+  const opened = [];
   for (const url of [...PAGES, ...COMPOSE]) {
+    const m = bootMain();
+    m.finish(SPLASH); m.navigate(SITE_URL);
     assert.strictEqual(m.open(url).action, 'deny', url);
+    assert.strictEqual(m.windows.length, 1, 'không mở thêm cửa sổ nào trong app');
+    opened.push(...m.externals);
   }
-  assert.deepStrictEqual(m.externals, [...PAGES, ...COMPOSE], 'mỗi trang mở đúng một lần, đúng địa chỉ');
-  assert.strictEqual(m.windows.length, 1, 'không mở thêm cửa sổ nào trong app');
+  assert.deepStrictEqual(opened, [...PAGES, ...COMPOSE], 'mỗi trang mở đúng một lần, đúng địa chỉ');
 });
 
 test('các trang này bằng đúng danh sách của web (khi softe-fe nằm cạnh)', (t) => {

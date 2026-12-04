@@ -12,6 +12,9 @@ const assets = require('./assets');
 const { LIMITS } = require('./limits');
 
 const POLL_MS = 1000;
+// MỘT vùng lưu cho mọi việc (không `persist:` => chỉ trong bộ nhớ). Electron không giải phóng được một vùng lưu trước khi app thoát, nên tạo vùng MỚI cho mỗi việc là rò bộ nhớ
+// (mỗi PDF một vùng). Mỗi việc vẫn một cửa sổ mới, xong là hủy, và dữ liệu lưu của vùng được xóa sau mỗi việc.
+const PARTITION = 'softe-local-worker';
 
 function registerScheme(protocol) {
   if (protocol && typeof protocol.registerSchemesAsPrivileged === 'function') {
@@ -24,6 +27,7 @@ function createWorkerHost({ electron, dir = __dirname, fs = fsReal, limits = LIM
                            onConsole = null } = {}) { // onConsole: chỉ để thử / gỡ lỗi (nhật ký của trang trong cửa sổ ẩn); bản thật không truyền
   const { BrowserWindow, session, ipcMain, app } = electron;
   const hashes = assets.readHashes(fs, dir);
+  let shared = null;
 
   function serve(request) {
     const rel = assets.assetOf(request.url);
@@ -41,15 +45,18 @@ function createWorkerHost({ electron, dir = __dirname, fs = fsReal, limits = LIM
     if (typeof ses.setDevicePermissionHandler === 'function') ses.setDevicePermissionHandler(() => false);
   }
 
+  function sessionOnce() {
+    if (!shared) { shared = session.fromPartition(PARTITION, { cache: false }); lock(shared); }
+    return shared;
+  }
+
   // Đọc một tệp: trả { ok, text, pages, truncated } hoặc { ok: false, reason } (chưa làm sạch: dùng result.normalize). Không bao giờ ném lỗi.
   function run(bytes, { budgetMs = limits.jobMs } = {}) {
     return new Promise((resolve) => {
-      let id; let w; let part; let ses;
+      let id; let w; let ses;
       try {
         id = random();
-        part = `softe-local-${id}`; // không có `persist:` => bộ nhớ, mất khi hủy
-        ses = session.fromPartition(part, { cache: false });
-        lock(ses);
+        ses = sessionOnce();
         w = new BrowserWindow({
           show: false, width: 400, height: 300, paintWhenInitiallyHidden: true,
           webPreferences: {
@@ -61,6 +68,8 @@ function createWorkerHost({ electron, dir = __dirname, fs = fsReal, limits = LIM
         });
       } catch { resolve({ ok: false, reason: 'failed' }); return; }
       const wc = w.webContents;
+      // Chặn cả đường UDP của WebRTC (không đi qua webRequest): cửa sổ này không có lý do gì để mở kết nối nào ra ngoài.
+      try { if (typeof wc.setWebRTCIPHandlingPolicy === 'function') wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); } catch { /* bỏ qua */ }
       let settled = false; let timer; let poll;
       const onReady = (ev) => { if (ev.sender === wc) wc.send('softe-local:job', { id, bytes, budgetMs }); };
       const onDone = (ev, rid, raw) => { if (ev.sender === wc && rid === id) finish(raw); };
@@ -71,6 +80,7 @@ function createWorkerHost({ electron, dir = __dirname, fs = fsReal, limits = LIM
         ipcMain.removeListener('softe-local:ready', onReady);
         ipcMain.removeListener('softe-local:done', onDone);
         try { if (!w.isDestroyed()) w.destroy(); } catch { /* bỏ qua */ }
+        try { if (typeof ses.clearStorageData === 'function') Promise.resolve(ses.clearStorageData()).catch(() => {}); } catch { /* bỏ qua */ }
         resolve(raw && typeof raw === 'object' ? raw : { ok: false, reason: 'failed' });
       }
       ipcMain.on('softe-local:ready', onReady);

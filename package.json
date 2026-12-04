@@ -1,7 +1,7 @@
 {
   "name": "softe-desktop",
   "productName": "Softe",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "softe.ai cho Mac và Windows",
   "main": "src/main.js",
   "author": "CÔNG TY TNHH NEXT VISION CAPITAL VIỆT NAM",
@@ -12,7 +12,7 @@
     "test": "node --test \"test/*.test.js\"",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "smoke": "xvfb-run -a electron --no-sandbox test/smoke/local-smoke-main.js && xvfb-run -a electron --no-sandbox test/smoke/bridge-smoke-main.js",
+    "smoke": "xvfb-run -a electron --no-sandbox test/smoke/local-smoke-main.js && xvfb-run -a electron --no-sandbox test/smoke/bridge-smoke-main.js && xvfb-run -a node test/smoke/login-e2e.js",
     "brand": "node tools/build-brand.mjs && python3 tools/png2bmp.py"
   },
   "devDependencies": {

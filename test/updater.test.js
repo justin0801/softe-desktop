@@ -10,7 +10,9 @@ const u = require('../src/updater');
 const { allowedHost, resolve } = require('../src/config');
 
 const SHA = crypto.createHash('sha256').update('hello').digest('hex');
-const good = { update: true, version: '1.2.0', url: 'https://downloads.softe.ai/a.dmg', sha256: SHA, size: 5 };
+// Link tải đúng nơi: trang Releases của repo này, thẻ vX.Y.Z trùng số phiên bản (updater.js: linkOk).
+const rel = (v, file = `Softe-${v}-mac.dmg`) => `https://github.com/justin0801/softe-desktop/releases/download/v${v}/${file}`;
+const good = { update: true, version: '1.2.0', url: rel('1.2.0'), sha256: SHA, size: 5 };
 
 test('chỉ nhận câu trả lời đúng dạng', () => {
   assert.ok(u.parseAnswer(good));
@@ -35,7 +37,32 @@ test('không cập nhật xuống bản cũ hơn hay bằng bản đang chạy, 
   assert.ok(await ask('1.1.0', good));                                          // 1.2.0 mới hơn 1.1.0
   assert.strictEqual(await ask('1.2.0', good), null);                           // bằng
   assert.strictEqual(await ask('1.4.0', good), null);                           // cũ hơn (hạ cấp)
-  assert.ok(await ask('1.9.0', { ...good, version: '1.10.0' }));                // so số, không so chữ
+  assert.ok(await ask('1.9.0', { ...good, version: '1.10.0', url: rel('1.10.0') })); // so số, không so chữ
+});
+
+test('link tải: chỉ trang Releases của ĐÚNG repo (đúng thẻ phiên bản) hoặc vài máy của softe.ai; mọi nơi khác bị từ chối dù mã băm đúng', () => {
+  const ans = (url, version = '1.2.0') => u.parseAnswer({ ...good, version, url });
+  for (const ok of [rel('1.2.0'), rel('1.2.0', 'Softe-Setup-1.2.0.exe'), 'https://GITHUB.com/JustIn0801/Softe-Desktop/releases/download/v1.2.0/a.exe',
+                    'https://softe.ai/a.dmg', 'https://www.softe.ai/a.dmg', 'https://api.softe.ai/v1/app/desktop/download/mac']) assert.ok(ans(ok), ok);
+  assert.ok(ans(rel('01.2.0', 'a.dmg'), '1.2.0'), 'số 0 đứng đầu: so theo số');
+  for (const bad of [
+    'https://github.com/attacker/softe-desktop/releases/download/v1.2.0/a.dmg',            // repo của người khác, cùng tên repo
+    'https://github.com/justin0801/other/releases/download/v1.2.0/a.dmg',                    // repo khác của cùng chủ
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.1.0/a.dmg',           // thẻ cũ hơn số phiên bản máy chủ báo (hạ cấp trá hình)
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.2.1/a.dmg',
+    'https://github.com/justin0801/softe-desktop/releases/download/1.2.0/a.dmg',            // thiếu v
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.2.0-test1/a.dmg',     // bản thử
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.2.0/x/a.dmg',         // thêm tầng đường dẫn
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.2.0/',                // không có tên tệp
+    'https://github.com/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg?x=1', 'https://github.com/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg#x',
+    'https://github.com/justin0801/softe-desktop/raw/main/a.dmg', 'https://github.com/justin0801/softe-desktop/archive/refs/tags/v1.2.0.zip',
+    'https://github.com/justin%30801/softe-desktop/releases/download/v1.2.0/a.dmg',         // viết mã hóa: không khớp thì từ chối
+    'https://github.com:444/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg', 'http://github.com/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg',
+    'https://x:y@github.com/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg',
+    'https://downloads.softe.ai/a.dmg', 'https://files.softe.ai/x/a.exe', 'https://shop.softe.ai/a.exe', 'https://softe.ai:8443/a.dmg', 'http://softe.ai/a.dmg',
+    'https://softe.ai.evil.example/a.dmg', 'https://github.com.evil.example/justin0801/softe-desktop/releases/download/v1.2.0/a.dmg',
+    'https://raw.githubusercontent.com/justin0801/softe-desktop/main/a.dmg', 'https://objects.githubusercontent.com/a.dmg', 'https://gist.github.com/a',
+  ]) assert.strictEqual(ans(bad), null, bad);
 });
 
 test('địa chỉ hỏi cập nhật', () => {

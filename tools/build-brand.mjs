@@ -1,7 +1,14 @@
-// Dựng bộ nhận diện của app máy tính từ MỘT nguồn (hình học và màu của logo hoa năm cánh của web: softe-fe coming-soon/index.html, tools/extra.css).
-// Ra: build/icon.svg, icon.png (Windows / cửa sổ: tràn khung), icon-mac.png (Mac: có lề trong suốt như Big Sur), dmg-background.png (540x380),
+// Dựng bộ nhận diện của app máy tính từ các tệp SVG của logo chữ S (chép NGUYÊN từ web: softe-fe public/brand/softe-*.svg; cách chép ở cuối tệp này).
+// Ra: build/icon.png (Windows / cửa sổ: tràn khung), icon-mac.png (Mac: có lề trong suốt như Big Sur), dmg-background.png (540x380),
 // installer-sidebar.png (164x314; sau đó `python3 tools/png2bmp.py` đổi thành .bmp cho trình cài Windows). Cần Playwright (có sẵn Chromium): NODE_PATH=$(npm root -g) node tools/build-brand.mjs
-// Không chạy khi `npm test` / CI (tệp đã dựng được commit). Phiên bản phông Be Vietnam Pro: src/pages/fonts (OFL).
+// Không chạy khi `npm test` / CI (tệp đã dựng được commit). Phông Be Vietnam Pro: src/pages/fonts (OFL). Màu: src/brand.js (cùng số với web).
+//
+// Nguồn (đều là tệp của web, không sửa tay; test/brand.test.js so với web khi softe-fe nằm cạnh):
+//   build/icon.svg            = softe-app-dark.svg   (ô vuông bo góc có chữ S: biểu tượng của app)
+//   build/mark.svg            = softe-mark.svg       (chữ S riêng)
+//   src/pages/logo-dark.svg   = softe-logo-dark.svg  (chữ S + softe.ai, cho nền tối)
+//   src/pages/logo-light.svg  = softe-logo-light.svg (cho nền sáng)
+// Cập nhật khi web đổi logo:  for f in "softe-app-dark:build/icon" "softe-mark:build/mark" "softe-logo-dark:src/pages/logo-dark" "softe-logo-light:src/pages/logo-light"; do cp ../softe-fe/public/brand/${f%%:*}.svg ${f##*:}.svg; done
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,81 +17,59 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const { DARK_BG, COLORS, INK, MUTED, BUTTON } = require(path.join(ROOT, 'src', 'brand.js'));
 
-// Màu của bông hoa (tối) và nền: cùng số với web (tools/extra.css --g1..--g5, --hub-bg) và src/brand.js.
-const { PETALS, DARK_BG } = require(path.join(ROOT, 'src', 'brand.js'));
+const uri = (...p) => `data:image/svg+xml;base64,${fs.readFileSync(path.join(ROOT, ...p)).toString('base64')}`;
+const ICON = uri('build', 'icon.svg');
+const MARK = uri('build', 'mark.svg');
+const LOGO = uri('src', 'pages', 'logo-dark.svg');
 
-const petals = (cx = 220, cy = 220) => PETALS.dark.map((c, i) =>
-  `<ellipse cx="${cx}" cy="${cy - 67.5}" rx="41.25" ry="67.5" fill="${c}" fill-opacity="0.94" transform="rotate(${i * 72} ${cx} ${cy})"/>`).join('');
-
-// Hoa nằm trong khung 440 (cánh cao 135, tâm 220,220) — đặt vào ô vuông `size` tại (x, y).
-const flower = (x, y, size) => `<g transform="translate(${x} ${y}) scale(${size / 440})">
-  <circle cx="220" cy="220" r="214" fill="url(#aura)"/>
-  <g filter="url(#glow)">${petals()}</g>
-  <circle cx="220" cy="220" r="6" fill="#fff" fill-opacity="0.9"/>
-</g>`;
-
-const defs = `<defs>
-  <radialGradient id="aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7CF2C8" stop-opacity="0.22"/><stop offset="0.6" stop-color="#8CC4FF" stop-opacity="0.07"/><stop offset="1" stop-color="#8CC4FF" stop-opacity="0"/></radialGradient>
-  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/><feFlood flood-color="#7CF2C8" flood-opacity="0.35"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <radialGradient id="tl" cx="18%" cy="8%" r="75%"><stop offset="0" stop-color="#8CC4FF" stop-opacity="0.30"/><stop offset="1" stop-color="#8CC4FF" stop-opacity="0"/></radialGradient>
-  <radialGradient id="br" cx="88%" cy="96%" r="70%"><stop offset="0" stop-color="#B3A6FF" stop-opacity="0.28"/><stop offset="1" stop-color="#B3A6FF" stop-opacity="0"/></radialGradient>
-  <radialGradient id="bl" cx="6%" cy="92%" r="55%"><stop offset="0" stop-color="#7CF2C8" stop-opacity="0.16"/><stop offset="1" stop-color="#7CF2C8" stop-opacity="0"/></radialGradient>
-  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#fff" stop-opacity="0.10"/></linearGradient>
-</defs>`;
-
-// Ô nền: nền tối của web + ba vệt sáng (xanh dương, tím, bạc hà) + viền sáng mảnh như kính.
-const tile = (x, y, s, r) => `<g>
-  <rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${r}" fill="${DARK_BG}"/>
-  <rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${r}" fill="url(#tl)"/>
-  <rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${r}" fill="url(#br)"/>
-  <rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${r}" fill="url(#bl)"/>
-  <rect x="${x + 1.5}" y="${y + 1.5}" width="${s - 3}" height="${s - 3}" rx="${r - 1.5}" fill="none" stroke="url(#rim)" stroke-width="3"/>
-</g>`;
-
-const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${defs}${body}</svg>`;
-
-// Biểu tượng Windows / cửa sổ: tràn khung, góc bo 22%. Biểu tượng Mac: ô 824 có lề 100 và bóng nhẹ (kiểu macOS Big Sur).
-const iconWin = svg(1024, 1024, `${tile(0, 0, 1024, 226)}${flower(12, 12, 1000)}`);
-const iconMac = svg(1024, 1024, `<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.38"/></filter>
-  <g filter="url(#sh)">${tile(100, 100, 824, 186)}</g>${flower(109, 109, 806)}`);
+// Biểu tượng Windows / cửa sổ: tràn khung (ô của web đã bo góc sẵn). Biểu tượng Mac: ô 824 có lề 100 và bóng nhẹ (kiểu macOS Big Sur).
+const iconWin = `<img src="${ICON}" width="1024" height="1024" style="display:block">`;
+const iconMac = `<div style="position:relative;width:1024px;height:1024px"><img src="${ICON}" width="824" height="824" style="position:absolute;left:100px;top:100px;filter:drop-shadow(0 14px 16px rgba(0,0,0,.38))"></div>`;
 
 // Phông nhúng thẳng vào trang dựng (Be Vietnam Pro, OFL: src/pages/fonts) để Chromium vẽ đúng chữ Việt.
 const fontData = (f) => `data:font/ttf;base64,${fs.readFileSync(path.join(ROOT, 'src', 'pages', 'fonts', f)).toString('base64')}`;
 const fontFaces = `@font-face { font-family: 'BVP'; src: url('${fontData('BeVietnamPro-SemiBold.ttf')}'); font-weight: 600; }
   @font-face { font-family: 'BVP'; src: url('${fontData('BeVietnamPro-Regular.ttf')}'); font-weight: 400; }`;
 
-// Nền cửa sổ cài trên Mac (540x380): vệt sáng, hoa mờ ở giữa trên, mũi tên từ app sang Applications, một dòng chữ nhỏ.
+// Nền tối của web với hai vệt sáng của logo: xanh ngọc ở góc trên trái, tím ở góc dưới phải, một chút xanh dương.
+const glows = (w, h) => `radial-gradient(${Math.round(w * 0.9)}px ${Math.round(h * 0.8)}px at 6% -8%, rgba(0,229,255,.24), transparent 70%), radial-gradient(${Math.round(w * 0.8)}px ${Math.round(h * 0.75)}px at 98% 112%, rgba(122,0,255,.34), transparent 70%), radial-gradient(${Math.round(w * 0.6)}px ${Math.round(h * 0.6)}px at 0% 104%, rgba(0,119,255,.16), transparent 70%), ${DARK_BG}`;
+
+// Nền cửa sổ cài trên Mac (540x380): vệt sáng, logo ở giữa trên, mũi tên từ app sang Applications, một dòng chữ nhỏ.
 const dmg = `<!doctype html><meta charset="utf-8"><style>
   ${fontFaces}
-  html,body{margin:0;width:540px;height:380px;overflow:hidden;background:${DARK_BG};font-family:'BVP',sans-serif;color:#EEF4F3}
-  body{background:radial-gradient(420px 300px at 8% -10%,rgba(140,196,255,.30),transparent 70%),radial-gradient(380px 280px at 96% 110%,rgba(179,166,255,.28),transparent 70%),radial-gradient(300px 220px at 0% 100%,rgba(124,242,200,.14),transparent 70%),${DARK_BG}}
-  .brand{position:absolute;top:26px;left:0;right:0;text-align:center;font-weight:600;font-size:22px;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;gap:10px}
-  .brand svg{width:30px;height:30px}
-  .hint{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:13px;color:#A9BAB9}
+  html,body{margin:0;width:540px;height:380px;overflow:hidden;background:${DARK_BG};font-family:'BVP',sans-serif;color:${INK.dark}}
+  body{background:${glows(540, 380)}}
+  .brand{position:absolute;top:30px;left:0;right:0;display:flex;justify-content:center}
+  .brand img{width:150px;height:auto;display:block}
+  .hint{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:13px;color:${MUTED.dark}}
   .arrow{position:absolute;left:215px;top:172px;width:110px;height:36px}
 </style><body>
-  <div class="brand"><svg viewBox="0 0 440 440">${petals()}</svg><span>softe.ai</span></div>
-  <svg class="arrow" viewBox="0 0 110 36" fill="none" stroke="#7CF2C8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".85"><path d="M6 18h92M82 5l16 13-16 13"/></svg>
+  <div class="brand"><img src="${LOGO}" alt=""></div>
+  <svg class="arrow" viewBox="0 0 110 36" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".9"><defs><linearGradient id="ar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${COLORS.cyan}"/><stop offset="1" stop-color="#8E8BFF"/></linearGradient></defs><path d="M6 18h92M82 5l16 13-16 13" stroke="url(#ar)"/></svg>
   <div class="hint">Kéo Softe vào Applications &nbsp;·&nbsp; Drag Softe to Applications</div>
 </body>`;
 
+// Ảnh bên của trình cài đặt Windows (164x314): chữ S lớn và chữ softe.ai bên dưới. Tệp logo của web là chữ S + chữ liền nhau, nên chữ được lấy bằng cách cắt phần
+// bên phải của logo (chữ bắt đầu ở x = 743,75 trên bề rộng 3963,59 của khung vẽ): không vẽ lại và không có chữ S thứ hai.
+const WORD_FROM = 743.75; const LOGO_W = 3963.59; const LOGO_H = 940;
+const wordW = 124; const k = wordW / (LOGO_W - WORD_FROM);
 const sidebar = `<!doctype html><meta charset="utf-8"><style>
   ${fontFaces}
-  html,body{margin:0;width:164px;height:314px;overflow:hidden;font-family:'BVP',sans-serif;color:#EEF4F3}
-  body{background:radial-gradient(240px 200px at 0% 0%,rgba(140,196,255,.34),transparent 70%),radial-gradient(220px 200px at 100% 100%,rgba(179,166,255,.30),transparent 70%),${DARK_BG};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-  svg{width:92px;height:92px} span{font-weight:600;font-size:19px}
-</style><body><svg viewBox="0 0 440 440">${petals()}<circle cx="220" cy="220" r="6" fill="#fff" fill-opacity=".9"/></svg><span>softe.ai</span></body>`;
+  html,body{margin:0;width:164px;height:314px;overflow:hidden;font-family:'BVP',sans-serif;color:${INK.dark}}
+  body{background:${glows(164, 314)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+  .mark{width:104px;height:104px;display:block}
+  .word{width:${wordW}px;height:${(LOGO_H * k).toFixed(2)}px;background:url('${LOGO}') ${(100).toFixed(0)}% 50% / ${(LOGO_W * k).toFixed(2)}px ${(LOGO_H * k).toFixed(2)}px no-repeat}
+</style><body><img class="mark" src="${MARK}" alt=""><div class="word"></div></body>`;
 
 const out = (...p) => path.join(ROOT, ...p);
-fs.writeFileSync(out('build', 'icon.svg'), iconWin);
-
 const browser = await chromium.launch();
 try {
   const shot = async (html, w, h, file, transparent = false, scale = 1) => {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
     await page.setContent(html);
-    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => Promise.all([document.fonts.ready, ...Array.from(document.images, (i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; })))]));
     await page.screenshot({ path: file, omitBackground: transparent, clip: { x: 0, y: 0, width: w, height: h } });
     await page.close();
   };
@@ -94,4 +79,4 @@ try {
   await shot(dmg, 540, 380, out('build', 'dmg-background.png'));
   await shot(sidebar, 164, 314, out('build', 'installer-sidebar.png'));
 } finally { await browser.close(); }
-console.log('Đã dựng build/icon.png, icon-mac.png, dmg-background.png, installer-sidebar.png');
+console.log(`Đã dựng build/icon.png, icon-mac.png, dmg-background.png, installer-sidebar.png (nút chính ${BUTTON.bg})`);

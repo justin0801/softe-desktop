@@ -1,20 +1,18 @@
-/* Kiểu chung của màn chờ và trang mất mạng: nhận diện mới của Softe (hoa năm cánh, nền cực quang, kính mờ, phông Be Vietnam Pro), cùng màu với web (src/brand.js).
+/* Kiểu chung của màn chờ và trang mất mạng: nhận diện mới của Softe (logo chữ S, nền cực quang xanh ngọc sang tím, kính mờ, phông Be Vietnam Pro), cùng màu với web (src/brand.js).
    Không tải gì từ mạng: phông nằm trong app (fonts/, giấy phép OFL), không ảnh nền, không hình động của riêng trang (chuyển động chỉ nằm trong tệp Mochi). */
 @font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/BeVietnamPro-Regular.ttf") format("truetype"); }
 @font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-style: normal; font-display: swap; src: url("fonts/BeVietnamPro-SemiBold.ttf") format("truetype"); }
 :root {
   color-scheme: light dark;
   --bg: #EDF2F8; --text: #10202A; --muted: #4A5D66; --line: rgba(16, 32, 42, .12); --card: rgba(255, 255, 255, .62);
-  --btn: #10202A; --btn-ink: #EDF2F8; --focus: #1D6FD8;
-  --g1: #3F86E8; --g2: #13B98B; --g3: #EE5B88; --g4: #7B61E8; --g5: #E69A1F;
-  --a1: rgba(63, 134, 232, .20); --a2: rgba(123, 97, 232, .16); --a3: rgba(19, 185, 139, .14);
+  --btn: #5CF0FF; --btn-ink: #06121A; --focus: #0A56D6;
+  --a1: rgba(92, 240, 255, .30); --a2: rgba(181, 123, 255, .22); --a3: rgba(10, 132, 230, .12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #060A10; --text: #EEF4F3; --muted: #A9BAB9; --line: rgba(238, 244, 243, .14); --card: rgba(255, 255, 255, .05);
-    --btn: #7CF2C8; --btn-ink: #06121A; --focus: #8CC4FF;
-    --g1: #8CC4FF; --g2: #7CF2C8; --g3: #FF9DB0; --g4: #B3A6FF; --g5: #FFC27A;
-    --a1: rgba(140, 196, 255, .22); --a2: rgba(179, 166, 255, .18); --a3: rgba(124, 242, 200, .10);
+    --btn: #5CF0FF; --btn-ink: #06121A; --focus: #5CF0FF;
+    --a1: rgba(0, 229, 255, .17); --a2: rgba(122, 0, 255, .22); --a3: rgba(0, 119, 255, .12);
   }
 }
 [hidden] { display: none !important; }
@@ -34,13 +32,9 @@ body {
   display: flex; flex-direction: column; align-items: center; padding: 30px 40px 32px; border-radius: 24px;
   border: 1px solid var(--line); background: var(--card); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
 }
-/* Logo: hoa năm cánh + chữ softe.ai (cỡ nằm ở thuộc tính width / height của <svg>, không ở CSS). Không phải Mochi. */
-.lockup { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; }
-.mark { display: block; flex: none; }
-.p1 { fill: var(--g1); } .p2 { fill: var(--g2); } .p3 { fill: var(--g3); } .p4 { fill: var(--g4); } .p5 { fill: var(--g5); }
-.p1, .p2, .p3, .p4, .p5 { fill-opacity: .93; }
-.core { fill: #fff; fill-opacity: .9; }
-.word { font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: .2px; }
+/* Logo: chữ S và chữ softe.ai (hai tệp SVG chép nguyên từ web, chọn theo giao diện bằng <picture>; cỡ nằm ở thuộc tính width / height của <img>). Không phải Mochi. */
+.logo { display: block; flex: none; max-width: 100%; height: auto; }
+.lockup { display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
 /* Mochi chỉ để nhìn: không bấm, không kéo, không chọn. */
 .mochi {
   display: block; width: clamp(64px, 13vmin, 104px); height: auto; aspect-ratio: 1;
@@ -53,7 +47,6 @@ p { margin: 8px 0 0; max-width: 32em; color: var(--muted); font-size: 16px; }
   display: inline-block; margin-top: 24px; padding: 12px 32px; border-radius: 999px;
   background: var(--btn); color: var(--btn-ink); font-weight: 600; font-size: 16px; text-decoration: none; cursor: pointer;
 }
-@media (prefers-color-scheme: dark) { .btn { background: linear-gradient(100deg, var(--g1), var(--g2)); } }
 .btn:hover { opacity: .9; }
 .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .hint { margin-top: 18px; font-size: 14px; }
