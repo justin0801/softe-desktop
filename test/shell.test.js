@@ -203,8 +203,12 @@ test('mọi trang: <img> Mochi chỉ để nhìn (trang trí, không bấm, khô
   const want = { 'splash.html': 'loading.svg', 'offline.vi.html': 'oops.svg', 'offline.en.html': 'oops.svg' };
   for (const f of HTML_FILES) {
     const t = tags(pageHtml[f]);
-    const imgs = t.filter((x) => x.tag === 'img');
-    assert.strictEqual(imgs.length, 1, `${f}: đúng một ảnh (tối đa một Mochi cử động)`);
+    const imgs = t.filter((x) => x.tag === 'img' && x.attrs.class === 'mochi');
+    assert.strictEqual(imgs.length, 1, `${f}: đúng một ảnh Mochi (tối đa một Mochi cử động)`);
+    // ngoài Mochi chỉ có đúng MỘT ảnh nữa: logo của Softe (không phải Mochi, có tên cho trình đọc màn hình, cũng không bấm được)
+    const others = t.filter((x) => x.tag === 'img' && x.attrs.class !== 'mochi');
+    assert.deepStrictEqual(others.map((x) => [x.attrs.class, x.attrs.src, x.attrs.alt]), [['logo', 'logo-light.svg', 'softe.ai']], `${f}: ảnh khác Mochi chỉ là logo`);
+    assert.ok(!others[0].parents.some((p) => ['a', 'button', 'label', 'summary'].includes(p)), `${f}: logo không nằm trong thẻ bấm được`);
     const img = imgs[0];
     assert.strictEqual(img.attrs.src, `../mochi/${want[f]}`, f);
     assert.strictEqual(img.attrs['data-still'], '../mochi/mascot.svg', `${f}: ảnh tĩnh sau 20 giây`);
@@ -259,10 +263,10 @@ test('mọi trang: Mochi nhỏ một nửa so với trước (chủ dự án yê
   // (bộ chọn theo id #mochi, theo thẻ img, `*`, min-width, zoom, transform, @media... đều hiện ra ở đây và làm test đỏ).
   const SIZING = /^(width|height|min-width|max-width|min-height|max-height|inline-size|block-size|min-inline-size|max-inline-size|min-block-size|max-block-size|aspect-ratio|zoom|transform|scale|translate|contain-intrinsic-[a-z-]+|object-fit|object-position)$/;
   const sizing = decls.filter(([, p]) => SIZING.test(p)).map(([s, p]) => `${s} { ${p} }`).sort();
-  assert.deepStrictEqual(sizing, ['.mochi { aspect-ratio }', '.mochi { height }', '.mochi { width }', '.page { min-height }', 'body { height }', 'html { height }', 'p { max-width }'], 'chỉ .mochi đặt cỡ cho Mochi; không luật nào khác (id, thẻ img, *, media...) đặt lại cỡ');
+  assert.deepStrictEqual(sizing, ['.logo { height }', '.logo { max-width }', '.mochi { aspect-ratio }', '.mochi { height }', '.mochi { width }', '.page { min-height }', 'body { height }', 'html { height }', 'p { max-width }'], 'chỉ .mochi đặt cỡ cho Mochi; không luật nào khác (id, thẻ img, *, media...) đặt lại cỡ');
   assert.ok(!decls.some(([, , v]) => /!important/i.test(v) && /width|height/.test(v)), 'không !important về cỡ');
   for (const f of HTML_FILES) {
-    const img = tags(pageHtml[f]).find((x) => x.tag === 'img');
+    const img = tags(pageHtml[f]).find((x) => x.tag === 'img' && x.attrs.class === 'mochi');
     assert.strictEqual(img.attrs.width, '96', `${f}: width gợi ý (trước khi CSS tải)`);
     assert.strictEqual(img.attrs.height, '96', `${f}: height gợi ý`);
     assert.strictEqual(img.attrs.class, 'mochi', `${f}: ảnh Mochi chỉ lấy cỡ từ class .mochi`);
