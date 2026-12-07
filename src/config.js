@@ -39,9 +39,18 @@ function externalOk(url) {
 
 // Quyền web được cấp, chỉ cho softe.ai: micro / camera (nói chuyện, thu giọng, ảnh), sao chép (nút "Sao chép" của web), toàn màn hình (xem trước của trình dựng phim).
 // Mọi quyền khác từ chối (không vị trí, không thông báo, không đọc clipboard).
+// Micro: mọi trang softe.ai. Camera (hình): CHỈ trang xác minh danh tính (/account/ekyc, /en/account/ekyc), từ bản 1.5.0 (web: softe-fe src/lib/desktop-app.ts CAMERA_FROM).
 const GRANTED = new Set(['media', 'clipboard-sanitized-write', 'fullscreen']);
-function allowedPermission(permission, url, site) {
-  return GRANTED.has(permission) && allowedHost(url || '', site);
+const CAMERA_PATHS = Object.freeze(['/account/ekyc', '/en/account/ekyc']);
+function cameraPage(url) {
+  try { const p = new URL(url).pathname.replace(/\/+$/, ''); return CAMERA_PATHS.includes(p); } catch { return false; }
+}
+// `mediaTypes`: ['audio'], ['video'] hoặc cả hai (details.mediaTypes / details.mediaType của Electron); thiếu thì coi như chỉ micro, không đoán là có hình.
+function allowedPermission(permission, url, site, mediaTypes) {
+  if (!GRANTED.has(permission) || !allowedHost(url || '', site)) return false;
+  if (permission !== 'media') return true;
+  const types = [].concat(mediaTypes || []);
+  return types.includes('video') ? cameraPage(url) : true;
 }
 
-module.exports = { resolve, allowedHost, allowedPermission, externalOk, PROD_SITE, PROD_API };
+module.exports = { resolve, allowedHost, allowedPermission, cameraPage, externalOk, PROD_SITE, PROD_API };

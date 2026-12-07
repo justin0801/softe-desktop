@@ -7,5 +7,7 @@
   <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
   <!-- Nút micro / trò chuyện bằng giọng -->
   <key>com.apple.security.device.audio-input</key><true/>
+  <!-- Xác minh danh tính (eKYC): chụp giấy tờ và khuôn mặt, chỉ ở trang /account/ekyc -->
+  <key>com.apple.security.device.camera</key><true/>
 </dict>
 </plist>

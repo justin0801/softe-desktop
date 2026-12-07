@@ -51,3 +51,4 @@ App bọc web (Electron) của softe.ai cho Mac và Windows. Backend: `softe-be`
 
 ## Lệnh
 `npm install`, `npm start`, `npm test` (`node --test`; chạy thật `main.js` với Electron giả ở `test/main-harness.js`, không cần cài Electron).
+- **Camera chỉ ở trang xác minh danh tính** (từ 1.5.0, eKYC của web): `config.allowedPermission(..., mediaTypes)` cấp micro cho mọi trang softe.ai nhưng cấp hình (camera) CHỈ ở `/account/ekyc` và `/en/account/ekyc` (`cameraPage`); mọi trang khác xin camera là bị từ chối. Mac cần `NSCameraUsageDescription` và entitlement `com.apple.security.device.camera` (đã thêm). Web nhận ra bản có camera bằng `softe-desktop/<x.y.z>` từ 1.5.0.
