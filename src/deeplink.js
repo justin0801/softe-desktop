@@ -20,7 +20,7 @@ const WELCOME_ERRORS = Object.freeze(['access_denied', 'server_error']);
 const WELCOME_REASON = /^[a-z_]{1,40}$/;
 // Phần GitHub gửi về mà trang nối GitHub cần, và độ dài tối đa: đúng như softe-fe src/lib/code-link.ts::FOR_APP / appReturnUrl.
 const GITHUB_PARAMS = Object.freeze([['code', 100], ['state', 400], ['installation_id', 20], ['setup_action', 20], ['error', 60], ['error_description', 200]]);
-// Menu "Đi tới" (và lối tắt "Mở Softe Code"). Phím tắt Cmd/Ctrl + 1 đến 8: web không dùng (Softe Code dùng Cmd/Ctrl + K cho bảng lệnh),
+// Menu "Đi tới" (và lối tắt "Mở Softe Code"). Phím tắt Cmd/Ctrl + 1 đến 9, + "," và + ".": web không dùng (Softe Code dùng Cmd/Ctrl + K cho bảng lệnh),
 // Mac không dành riêng (Cmd + Shift + 3/4/5 là chụp màn hình), không đụng phím của menu Sửa / Xem / Cửa sổ. Chữ của từng mục (`id`) ở texts.js: tiếng Việt và tiếng Anh.
 const GO_TO = Object.freeze([
   Object.freeze({ id: 'code', path: '/code', accelerator: 'CmdOrCtrl+1' }),
@@ -33,6 +33,8 @@ const GO_TO = Object.freeze([
   Object.freeze({ id: 'files', path: '/files', accelerator: 'CmdOrCtrl+8' }),
   Object.freeze({ id: 'projects', path: '/projects', accelerator: 'CmdOrCtrl+9' }),
   Object.freeze({ id: 'account', path: '/account', accelerator: 'CmdOrCtrl+,' }),
+  // Nhắn tin trực tiếp (softe-be docs/nhan-tin.md, từ 10/12/2026): chỉ mở trang /messages của softe.ai, không logic nào ở app.
+  Object.freeze({ id: 'messages', path: '/messages', accelerator: 'CmdOrCtrl+.' }),
 ]);
 const CODE_LINK = `${SCHEME}://code`;
 
